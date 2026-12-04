@@ -27,8 +27,26 @@ public record RelayProperties(
         @DefaultValue Apps apps,
         @DefaultValue Chat chat,
         @DefaultValue Datos datos,
-        @DefaultValue LlaveDeApp llaveDeApp
+        @DefaultValue LlaveDeApp llaveDeApp,
+        @DefaultValue Sitio sitio
 ) {
+
+    /**
+     * El sitio vocesdeizquierda.com, para las páginas que arma el servidor:
+     * las fichas con su vista previa y el mapa del sitio (ver
+     * publico/PaginasDelSitio).
+     *
+     * @param url     la dirección del sitio, sin barra al final: con ella se
+     *                escriben canonical, og:url y el mapa del sitio.
+     * @param carpeta la carpeta web/ del clon del sitio, montada en el
+     *                contenedor. De ahí salen las páginas de las fichas.
+     *                Vacía = se usa una página mínima que manda a la ficha
+     *                de siempre (?id=).
+     */
+    public record Sitio(
+            @DefaultValue("https://vocesdeizquierda.com") String url,
+            @DefaultValue("") String carpeta
+    ) {}
 
     /**
      * Que solo la app original hable con la API. Ver seguridad/FiltroDeApp.

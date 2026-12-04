@@ -75,8 +75,9 @@ El sitio vocesdeizquierda.com lee `/api/publico/**` desde el navegador, sin cuen
 - **Caché.** Cada respuesta se guarda en memoria de 1 a 5 minutos (`publico/CacheDelSitio`) y va con `Cache-Control: public`. La base calcula cada lista una vez por periodo, no una por visita. No gasta cuota de YouTube: todo sale de la base.
 - **Límite por IP propio:** 120 de margen y dos más por segundo, con sus propias cubetas (no gasta el margen de `/api/auth`). Al pasarse, 429 con `Retry-After`.
 - **CORS** solo para los orígenes de `CORS_ORIGENES_PUBLICO`, solo GET y sin credenciales. CORS no impide un `curl`: lo que protege es que los datos ya son públicos y el límite.
-- **Mantenimiento:** el 503 del panel corta también al sitio. La versión mínima y las bajas por versión no, porque el sitio no tiene versión.
-- **Pruebas:** `SitioPublicoTest` recorre todos los controladores y falla si otra ruta cae bajo `/api/publico`, si ahí aparece algo que no sea GET o si un DTO del sitio lleva un campo de datos personales.
+- **Mantenimiento:** el 503 del panel corta también al sitio. La versión mínima y las bajas por versión no, porque el sitio no tiene versión. Las páginas que arma el servidor (`/api/publico/pagina/**` y `/api/publico/sitemap.xml`) salen igual: es `contenido.js` quien avisa del mantenimiento.
+- **Páginas del sitio** (`publico/PaginasDelSitio`, hito 5): la ficha de cada creador y medio con su dirección propia y su vista previa, y el mapa del sitio. Apache las pide por `127.0.0.1`. Solo usan `SitioService.directorio()` (lo de `PublicoDtos`) y las páginas de `web/`, montadas de solo lectura en el contenedor. Todo el texto va escapado, el JSON-LD sin `<` ni `>` sueltos, y solo se enlazan canales con `http(s)`. Una dirección que no cumple `[a-z0-9-]` ni se busca. Llevan su propio `Content-Security-Policy: frame-ancestors 'none'`, porque el `default-src 'none'` del resto las dejaría sin estilos.
+- **Pruebas:** `SitioPublicoTest` recorre todos los controladores y falla si una ruta de otro controlador que no sea `SitioController` o `PaginasDelSitio` cae bajo `/api/publico`, si ahí aparece algo que no sea GET, si un DTO del sitio lleva un campo de datos personales o si las páginas devuelven algo que no sea texto.
 
 ## Llave de la app
 

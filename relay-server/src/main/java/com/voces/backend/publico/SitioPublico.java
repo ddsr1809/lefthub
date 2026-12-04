@@ -21,8 +21,21 @@ public final class SitioPublico {
 
     private SitioPublico() {}
 
+    /** Las páginas que arma el servidor para el sitio (PaginasDelSitio). */
+    public static final String PAGINAS = PREFIJO + "pagina/";
+    public static final String MAPA = PREFIJO + "sitemap.xml";
+
     /** Si la ruta (sin dominio ni consulta) es de la API pública. */
     public static boolean es(String ruta) {
         return ruta != null && ruta.startsWith(PREFIJO);
+    }
+
+    /**
+     * Si es una página del sitio (una ficha o el mapa del sitio) y no datos.
+     * Son públicas igual que el resto, pero el mantenimiento no las corta: la
+     * página sale y es contenido.js quien avisa del mantenimiento.
+     */
+    public static boolean esPagina(String ruta) {
+        return ruta != null && (ruta.startsWith(PAGINAS) || ruta.equals(MAPA));
     }
 }

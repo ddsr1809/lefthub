@@ -201,10 +201,34 @@
     en: { creador: '/en/creator/', medio: '/en/outlet/', canal: '/en/channel/' }
   };
 
-  /** La dirección de una ficha. En el hito 5 pasan a /creador/<nombre>. */
-  function urlDeFicha(tipo, id, idioma) {
+  /** Lo que acepta una dirección de ficha: como Direcciones.VALIDA en el servidor. */
+  var SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+  /**
+   * La dirección de una ficha. Los creadores y los medios tienen la suya
+   * (/creador/juan-perez), que es la que se comparte y la que encuentra
+   * Google; sin ella, o en un canal, la de siempre con ?id=.
+   */
+  function urlDeFicha(tipo, id, idioma, slug) {
+    var base = FICHAS[es(idioma) ? 'es' : 'en'][tipo];
+    if (tipo !== 'canal' && slug && SLUG.test(slug)) return base + slug;
     if (!id) return null;
-    return FICHAS[es(idioma) ? 'es' : 'en'][tipo] + '?id=' + encodeURIComponent(id);
+    return base + '?id=' + encodeURIComponent(id);
+  }
+
+  /**
+   * La dirección propia que trae la ruta (/creador/juan-perez → juan-perez),
+   * o null si es la página de siempre (/creador/?id=…).
+   */
+  function slugDeRuta(ruta, tipo) {
+    var bases = [FICHAS.es[tipo], FICHAS.en[tipo]];
+    for (var i = 0; i < bases.length; i++) {
+      if (bases[i] && ruta.indexOf(bases[i]) === 0) {
+        var resto = ruta.slice(bases[i].length).replace(/\/$/, '');
+        return SLUG.test(resto) ? resto : null;
+      }
+    }
+    return null;
   }
 
   // --- Listas -------------------------------------------------------------
@@ -380,7 +404,7 @@
     tiempoRelativo: tiempoRelativo, firma: firma, urlSegura: urlSegura, urlDeVideo: urlDeVideo,
     nombreDePlataforma: nombreDePlataforma, accionDe: accionDe, esDeYouTube: esDeYouTube,
     urlSuscribirse: urlSuscribirse, urlDeCanal: urlDeCanal, nombreDeCanal: nombreDeCanal,
-    urlDeFicha: urlDeFicha, enGrupos: enGrupos, tituloDeClase: tituloDeClase,
+    urlDeFicha: urlDeFicha, slugDeRuta: slugDeRuta, enGrupos: enGrupos, tituloDeClase: tituloDeClase,
     canalesDelDirectorio: canalesDelDirectorio, enumerar: enumerar, iniciales: iniciales,
     normalizar: normalizar, coincide: coincide, claseConocida: claseConocida, clasesPresentes: clasesPresentes,
     etiquetaLlevaCreador: etiquetaLlevaCreador, etiquetaLlevaMedio: etiquetaLlevaMedio,

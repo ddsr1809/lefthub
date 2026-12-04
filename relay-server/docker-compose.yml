@@ -66,6 +66,11 @@ services:
       CORS_ORIGENES: ${CORS_ORIGENES}
       # El sitio, que lee /api/publico sin cuenta. Vacio = ningun navegador.
       CORS_ORIGENES_PUBLICO: ${CORS_ORIGENES_PUBLICO:-}
+      # El sitio de este ambiente: con esta direccion se escriben canonical,
+      # og:url y el mapa del sitio de las fichas que arma el servidor.
+      SITIO_URL: ${SITIO_URL:-https://vocesdeizquierda.com}
+      # Las paginas de web/ que sirven de plantilla a /creador/<nombre>.
+      SITIO_CARPETA: /sitio
       REPLICA_URL: ${REPLICA_URL:-}
       REPLICA_TOKEN: ${REPLICA_TOKEN:-}
       # Opcional. La version mas vieja de cada app que todavia se atiende.
@@ -79,6 +84,8 @@ services:
     volumes:
       # Solo lectura: el contenedor nunca debe modificar la clave de FCM.
       - ${FCM_CREDENCIALES_HOST}:/secretos/fcm.json:ro
+      # La carpeta web/ del clon del sitio, solo para leer. Ver publico/PaginasDelSitio.
+      - ${SITIO_CARPETA_HOST:-../web}:/sitio:ro
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8080/actuator/health"]
       interval: 30s

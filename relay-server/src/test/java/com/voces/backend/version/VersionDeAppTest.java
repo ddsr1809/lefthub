@@ -239,6 +239,12 @@ class VersionDeAppTest {
                 "la cabecera del panel no lo libra");
         assertFalse(VersionDeApp.alcanzaElMantenimiento("OPTIONS", "/api/publico/directorio", null));
 
+        // Las páginas que arma el servidor salen igual: avisa contenido.js.
+        assertFalse(VersionDeApp.alcanzaElMantenimiento("GET", "/api/publico/pagina/creador/ana", null));
+        assertFalse(VersionDeApp.alcanzaElMantenimiento("GET", "/api/publico/sitemap.xml", null));
+        assertTrue(VersionDeApp.alcanzaElMantenimiento("GET", "/api/publico/paginas", null),
+                "solo /pagina/ con su barra");
+
         // Lo de siempre no cambia.
         assertTrue(VersionDeApp.alcanzaElMantenimiento("GET", "/api/creadores", "android"));
         assertFalse(VersionDeApp.alcanzaElMantenimiento("GET", "/api/creadores", "panel"));

@@ -4,7 +4,7 @@
 
 El sitio muestra en la web lo que tiene la app: Novedades, En vivo, Lo más visto y el Directorio. No pide cuenta y no reproduce videos: cada video abre YouTube. Lee la API pública del servidor (`/api/publico/**`, ver [Seguridad](seguridad.md#api-pública-del-sitio)). Son archivos estáticos en `web/`, en HTML y JS sin framework, igual que el panel.
 
-Se construye por hitos según el plan del dashboard. Hito 2 (esqueleto): menú, páginas, ajustes de lectura, idiomas y las cifras del Inicio. Hito 3 (contenido): las cuatro secciones con datos y las fichas de creador, medio y canal. Hito 4 (dashboard): las tarjetas del Inicio, los filtros por tipo de cuenta y por tema, y la búsqueda.
+Se construye por hitos según el plan del dashboard. Hito 2 (esqueleto): menú, páginas, ajustes de lectura, idiomas y las cifras del Inicio. Hito 3 (contenido): las cuatro secciones con datos y las fichas de creador, medio y canal. Hito 4 (dashboard): las tarjetas del Inicio, los filtros por tipo de cuenta y por tema, y la búsqueda. Hito 5 (compartir y Google): direcciones propias para creadores y medios, vista previa al compartir, mapa del sitio y Search Console.
 
 ## Páginas
 
@@ -15,12 +15,14 @@ Se construye por hitos según el plan del dashboard. Hito 2 (esqueleto): menú, 
 | `/en-vivo/` | `/en/live/` | Quién transmite ahora, en el orden del servidor: General, Televisión pública y Política y gobierno. Se revisa solo cada minuto |
 | `/lo-mas-visto/` | `/en/most-viewed/` | Los 30 más vistos con su puesto: «Hoy» (24 horas) o «Esta semana» (`?periodo=semana`). Sin cortos. Con filtros; cada video conserva su puesto de la lista completa |
 | `/directorio/` | `/en/directory/` | Canales de YouTube, Creadores y Medios (`?lista=creadores`, `?lista=medios`), cada lista por grupo. Cada fila lleva a su ficha. Con filtros. Si llega con `?q=` del Inicio y sin `?lista=`, abre la primera lista donde hay algo |
-| `/creador/?id=…` | `/en/creator/?id=…` | Ficha de un creador: canal principal, últimos videos, otros canales, redes y medios |
-| `/medio/?id=…` | `/en/outlet/?id=…` | Ficha de un medio: últimos videos, sus creadores y sus canales |
+| `/creador/<nombre>` | `/en/creator/<nombre>` | Ficha de un creador: canal principal, últimos videos, otros canales, redes y medios. La arma el servidor con su vista previa (ver abajo). `/creador/?id=…` sigue sirviendo y cambia la barra a la dirección propia |
+| `/medio/<nombre>` | `/en/outlet/<nombre>` | Ficha de un medio: últimos videos, sus creadores y sus canales. Igual que la de creador |
 | `/canal/?id=…` | `/en/channel/?id=…` | Ficha de un canal de YouTube: de quién es, últimos videos y quién sale en él |
 | `/la-app/` | `/en/the-app/` | La presentación de la app, que antes estaba en `/` |
 | `/privacidad/`, `/condiciones/`, `/contacto/` | `/en/privacy/`, `/en/terms/`, `/en/contact/` | Sin cambio: Google Play enlaza la política de privacidad |
 | `/app-ads.txt` | | Sin cambio, en la raíz: lo lee AdMob |
+| `/robots.txt` | | Todo se puede leer; apunta al mapa del sitio |
+| `/sitemap.xml` | | Mapa del sitio: las secciones y cada ficha de creador y medio, en los dos idiomas. Lo arma el servidor |
 
 ## Archivos
 
@@ -34,7 +36,16 @@ Se construye por hitos según el plan del dashboard. Hito 2 (esqueleto): menú, 
 | `idioma.js` | Manda las páginas en español a su versión en inglés si el navegador no está en español (`data-en` en cada página) |
 | `estilos.css` | Presentación de la app y documentos legales |
 
-**Fichas y botones de YouTube.** Cada canal de YouTube lleva «Ver en YouTube» (su página) y «Suscribirme en YouTube», que abre el canal con `?sub_confirmation=1` para que YouTube pregunte si quiere suscribirse. Las demás redes llevan un solo botón que dice qué hay ahí («Ver fotos y reels»), como en la app. Las fichas tienen `noindex` y no tienen `canonical`: hasta el hito 5 su dirección es `?id=…` y no sirve para buscadores. El cambio de idioma conserva el `?id=`.
+**Fichas y botones de YouTube.** Cada canal de YouTube lleva «Ver en YouTube» (su página) y «Suscribirme en YouTube», que abre el canal con `?sub_confirmation=1` para que YouTube pregunte si quiere suscribirse. Las demás redes llevan un solo botón que dice qué hay ahí («Ver fotos y reels»), como en la app.
+
+**Direcciones propias y vista previa (hito 5).** Cada creador y cada medio tiene su dirección: `/creador/juan-perez`, `/medio/canal-once` y en inglés `/en/creator/juan-perez`, `/en/outlet/canal-once`.
+
+- **El nombre en la dirección** sale del nombre que tiene en el panel, sin acentos ni signos (`publico/Direcciones`). No se guarda: si el equipo le cambia el nombre a alguien, cambia su dirección y la vieja da «no lo encontramos». Si dos se llaman igual, el más antiguo se queda con la limpia y el otro lleva `-2`. La API la manda como `slug` en creadores y medios, y como `creadorSlug` y `medioSlug` en cada video; `formatos.js` arma los enlaces con ella (`urlDeFicha`).
+- **Quién arma la página.** WhatsApp, Facebook y Google leen el título, la descripción y la foto del HTML, sin correr JavaScript. Por eso Apache le pide estas direcciones al servidor (`publico/PaginasDelSitio`), que toma la misma página de `web/` (`creador/index.html`, `en/outlet/index.html`…), le quita las etiquetas genéricas y le pone las de esa persona: título, descripción (su bio o una frase con su nombre), foto (la de YouTube en 400 px; sin foto, el ícono), `canonical`, los dos idiomas (`hreflang`), `og:*`, `twitter:card` y los datos para Google (schema.org `ProfilePage`). También pone el id en el `<main>` (`data-id`), el nombre en el `<h1>` y un resumen con la bio y los canales, que se ve mientras carga `contenido.js` (o sin JavaScript). Lo demás de la página no cambia, así que se sigue editando en `web/`.
+- **Sin plantilla** (la carpeta no está montada): el servidor da una página mínima con la vista previa que manda a la ficha de `?id=`, y lo dice una vez en el registro.
+- **Las fichas de `?id=…`** siguen funcionando para los enlaces viejos. Llevan `noindex`; al cargar, la barra cambia a la dirección propia para que eso sea lo que se copie y se comparta. Las fichas de canal se quedan con `?id=` y `noindex`.
+- **Una dirección que no lleva a nadie** da 404 con la página de «no lo encontramos» y `noindex`. Si la base no contesta, 503 con la misma página, y `contenido.js` ofrece reintentar.
+- **Las secciones** (Inicio, Novedades…) son estáticas y ya traían su vista previa; ahora llevan también `og:site_name` y `twitter:card`.
 
 **Filtros y búsqueda.** Novedades, Lo más visto y el Directorio llevan arriba un buscador y dos filas de botones: «Tipo de cuenta» (General, Televisión pública, Política y gobierno) y «Temas» (las etiquetas que el equipo enciende en el panel, que ya vienen en `/api/publico/directorio`). Solo se ofrecen los tipos y temas que llevan a algo de la lista que se ve; con uno solo, la fila no sale. Lo elegido queda en la dirección: `?q=`, `?tipo=politica`, `?etiqueta=<id>`.
 
@@ -59,11 +70,11 @@ Se construye por hitos según el plan del dashboard. Hito 2 (esqueleto): menú, 
 
 En local y en testing, una franja arriba avisa que las cifras no son las reales. El dominio del sitio tiene que estar en `CORS_ORIGENES_PUBLICO` del servidor que lee, o el navegador no puede leer la API.
 
-**Probar en local:** levanta el servidor (`./local.sh`) y sirve la carpeta en el puerto 5173 (el 5000 es del panel): `python3 -m http.server 5173 -d web`. Abre `http://localhost:5173`. Ese puerto ya está en `CORS_ORIGENES_PUBLICO` de `.env.local.example`.
+**Probar en local:** levanta el servidor (`./local.sh`) y sirve el sitio en el puerto 5173 (el 5000 es del panel) con `python3 scripts/sitio-local.py`. Abre `http://localhost:5173`. Ese puerto ya está en `CORS_ORIGENES_PUBLICO` de `.env.local.example`. El script pasa al servidor las fichas con dirección propia y `/sitemap.xml`, igual que Apache; con `python3 -m http.server 5173 -d web` solo funcionan las fichas de `?id=`. En local el servidor lee las plantillas de `web/` del repositorio (`SITIO_CARPETA_HOST=../web`).
 
 ## Despliegue
 
-El pipeline no despliega el sitio: son archivos estáticos que Apache sirve desde un clon del repositorio.
+El pipeline no despliega el sitio: son archivos estáticos que Apache sirve desde un clon del repositorio. Lo único que no es estático son las fichas con dirección propia y `/sitemap.xml`: Apache se las pide al servidor del mismo ambiente en `127.0.0.1` (producción, puerto 8080; testing, 8081). Esas reglas las escribe `instalar-web.sh` en `/etc/apache2/sitio/<dominio>.conf` y las agrega a los vhost que ya existían.
 
 - **Producción:** `/opt/vocesleft/web`, el mismo clon del panel. Se actualiza con `git -C /opt/vocesleft pull`.
 - **Testing:** un clon aparte en `/opt/vocesleft-web-test`, en la rama `testing`. Así lo que se prueba ahí no llega a vocesdeizquierda.com. Va con `X-Robots-Tag: noindex` para que Google no lo indexe. Para crearlo la primera vez, apunta el registro A de `testweb.vocesdeizquierda.com` al VPS y corre:
@@ -76,3 +87,32 @@ RAMA_WEB=testing bash /opt/vocesleft/scripts/vps/instalar-web.sh
 Para actualizarlo: `git -C /opt/vocesleft-web-test pull`.
 
 **Cuidado al pasar a `master`.** En cuanto el cambio llega al clon de producción, `/` deja de ser la presentación de la app y pasa a ser el dashboard. Con el hito 3 las secciones ya tienen contenido; antes de pasarlo, revisa que `CORS_ORIGENES_PUBLICO` de producción incluya `https://vocesdeizquierda.com` y `https://www.vocesdeizquierda.com`.
+
+**El hito 5, en orden.** Si el sitio llega antes que el servidor, los enlaces a las fichas dan error:
+
+1. Despliega el servidor en testing (el pipeline de siempre). `deploy-vps.sh` agrega `SITIO_URL` y `SITIO_CARPETA_HOST` al `.env.test` si faltan, y el contenedor monta `/opt/vocesleft-web-test/web`.
+2. Trae el sitio y vuelve a correr el instalador, para que Apache aprenda las reglas nuevas:
+
+```
+git -C /opt/vocesleft-web-test pull
+DOMINIO_WEB=testweb.vocesdeizquierda.com APP_DIR=/opt/vocesleft-web-test \
+RAMA_WEB=testing bash /opt/vocesleft/scripts/vps/instalar-web.sh
+```
+
+3. Prueba que `https://testweb.vocesdeizquierda.com/sitemap.xml` liste las fichas y que una ficha (`/creador/<nombre>`) traiga su título en el código de la página (`curl -s <dirección> | grep og:title`).
+4. En producción, lo mismo con `/opt/vocesleft` y sin variables: `bash /opt/vocesleft/scripts/vps/instalar-web.sh`.
+
+## Compartir y Google
+
+**Probar la vista previa.** Pega la dirección de una ficha en el [depurador de Facebook](https://developers.facebook.com/tools/debug/): muestra la foto, el título y la descripción que verá quien reciba el enlace (WhatsApp usa las mismas etiquetas). Si cambias una foto, el mismo depurador tiene «Volver a extraer» para que Facebook y WhatsApp no se queden con la vieja. Para Google, la [prueba de resultados enriquecidos](https://search.google.com/test/rich-results) lee los datos de `ProfilePage`. Testweb lleva `noindex`, así que la prueba de Google hay que hacerla en producción.
+
+**Alta en Search Console** (una vez, al pasar a producción):
+
+1. En [Search Console](https://search.google.com/search-console), «Agregar propiedad» → **Dominio** → `vocesdeizquierda.com`. Así entran `www`, `http` y `https` en una sola.
+2. Google da un registro TXT (`google-site-verification=…`). Agrégalo en el DNS del dominio, donde están los registros A, y pulsa «Verificar». Puede tardar unos minutos.
+3. En «Sitemaps», agrega `https://vocesdeizquierda.com/sitemap.xml`. Se actualiza solo cuando el equipo agrega o quita a alguien: no hay que volver a mandarlo.
+4. Para que una ficha nueva aparezca antes, «Inspección de URLs» → pega la dirección → «Solicitar indexación».
+
+No des de alta testweb: lleva `noindex` a propósito.
+
+**Para los anuncios.** Quien no puede instalar la app (iPhone, computadora) ya tiene a dónde ir: una campaña puede llevar a la ficha de un creador (`/creador/<nombre>`) o al Inicio. Los enlaces se pueden marcar con `?utm_source=…`: las fichas los ignoran y la dirección canónica no los lleva.
