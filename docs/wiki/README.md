@@ -13,6 +13,7 @@ Voces Izquierda (proyecto LeftHub) es un directorio curado de creadores de conte
 | [App Android](android.md) | Sabores, pantallas, notificaciones, anuncios y firma |
 | [App iOS](ios.md) | Estado actual y lo que falta |
 | [Panel de administración](panel.md) | Secciones del panel `/admin` |
+| [Sitio vocesdeizquierda.com](sitio.md) | El dashboard público: páginas, ambientes y despliegue |
 | [Infraestructura y ambientes](infraestructura.md) | VPS, Docker, Apache, proyectos de Google y secretos |
 | [Flujo de ramas y pipeline](pipeline.md) | `development` → `testing` → `master` y despliegue |
 | [Desarrollo local](desarrollo-local.md) | `./local.sh`, comandos `make` y convenciones |

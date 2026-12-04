@@ -7,6 +7,15 @@
 #
 #   bash /opt/vocesleft/scripts/vps/instalar-web.sh
 #
+# El sitio de testing sale de un clon aparte en la rama testing, para que lo
+# que se prueba ahi no llegue a vocesdeizquierda.com. Antes, el registro A de
+# testweb.vocesdeizquierda.com debe apuntar al VPS:
+#
+#   DOMINIO_WEB=testweb.vocesdeizquierda.com APP_DIR=/opt/vocesleft-web-test \
+#   RAMA_WEB=testing bash /opt/vocesleft/scripts/vps/instalar-web.sh
+#
+# Para actualizarlo despues: git -C /opt/vocesleft-web-test pull
+#
 # La pagina son archivos estaticos servidos por Apache desde el clon, igual que
 # el panel /admin. Para actualizarla basta otro `git pull`; no pasa por Docker
 # ni por el pipeline.
@@ -18,6 +27,14 @@ DOMINIO_WEB="${DOMINIO_WEB:-vocesdeizquierda.com}"
 IP_ESPERADA="${IP_ESPERADA:-216.238.70.157}"
 CORREO_CERTBOT="${CORREO_CERTBOT:-tcs.md.soto@gmail.com}"
 
+# Si se da RAMA_WEB y APP_DIR todavia no existe, se clona esa rama ahi.
+RAMA_WEB="${RAMA_WEB:-}"
+REPO_URL="${REPO_URL:-https://github.com/ddsr1809/lefthub.git}"
+# www solo para el dominio principal; testweb no lo lleva.
+if [[ -z "${CON_WWW:-}" ]]; then
+  if [[ "$DOMINIO_WEB" == "vocesdeizquierda.com" ]]; then CON_WWW=si; else CON_WWW=no; fi
+fi
+
 DIR_WEB="$APP_DIR/web"
 VHOST="/etc/apache2/sites-available/$DOMINIO_WEB.conf"
 
@@ -28,6 +45,10 @@ falta() { pendientes+=("$*"); }
 [[ "$(id -u)" -eq 0 ]] || { echo "Ejecuta este script como root." >&2; exit 1; }
 command -v apache2ctl >/dev/null && command -v certbot >/dev/null \
   || { echo "Faltan Apache o Certbot. Ejecuta primero scripts/vps/preparar-vps.sh." >&2; exit 1; }
+if [[ -n "$RAMA_WEB" && ! -e "$APP_DIR" ]]; then
+  paso "Clonando la rama $RAMA_WEB en $APP_DIR"
+  git clone --quiet --branch "$RAMA_WEB" "$REPO_URL" "$APP_DIR"
+fi
 [[ -f "$DIR_WEB/index.html" ]] \
   || { echo "No existe $DIR_WEB/index.html. Trae la pagina con: git -C $APP_DIR pull" >&2; exit 1; }
 
@@ -45,7 +66,7 @@ else
   cat > "$VHOST" <<CONF
 <VirtualHost *:80>
     ServerName $DOMINIO_WEB
-    ServerAlias www.$DOMINIO_WEB
+$( [[ "$CON_WWW" == si ]] && echo "    ServerAlias www.$DOMINIO_WEB" )
 
     DocumentRoot $DIR_WEB
 
@@ -59,6 +80,8 @@ else
     # Evita que el navegador se quede con una version vieja de la pagina
     # despues de un git pull.
     Header set Cache-Control "no-cache"
+$( [[ "$DOMINIO_WEB" != "vocesdeizquierda.com" ]] && echo '    # Sitio de pruebas: que Google no lo indexe.
+    Header set X-Robots-Tag "noindex, nofollow"' )
 
     ErrorLog \${APACHE_LOG_DIR}/$DOMINIO_WEB-error.log
     CustomLog \${APACHE_LOG_DIR}/$DOMINIO_WEB-access.log combined
@@ -84,7 +107,9 @@ apunta_aqui() {
 
 # El certificado solo puede incluir los nombres que ya apuntan a este servidor.
 nombres=() dominios=()
-for nombre in "$DOMINIO_WEB" "www.$DOMINIO_WEB"; do
+candidatos=("$DOMINIO_WEB")
+[[ "$CON_WWW" == si ]] && candidatos+=("www.$DOMINIO_WEB")
+for nombre in "${candidatos[@]}"; do
   if apunta_aqui "$nombre"; then nombres+=("$nombre"); dominios+=(-d "$nombre"); fi
 done
 

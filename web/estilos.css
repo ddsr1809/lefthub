@@ -71,6 +71,15 @@ a:focus-visible {
   padding: 0.35rem 0;
 }
 .idioma:hover { text-decoration: underline; }
+/* En /la-app/, el camino de vuelta al dashboard. */
+.volver {
+  margin-right: auto;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  text-decoration: none;
+  padding: 0.35rem 0;
+}
+.volver:hover { text-decoration: underline; }
 .cabecera { border-bottom: 1px solid var(--borde); }
 
 /* --- Portada ------------------------------------------------------------ */
@@ -289,7 +298,7 @@ a:focus-visible {
   color: var(--suave);
 }
 .pie-nota { flex: 1 1 22rem; max-width: 36em; }
-.pie nav { display: flex; gap: 1.5rem; }
+.pie nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
 .pie > p:last-child { margin-left: auto; }
 .pie a { color: var(--texto); font-weight: 500; }
 
