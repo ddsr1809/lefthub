@@ -74,9 +74,9 @@ En local y en testing, una franja arriba avisa que las cifras no son las reales.
 
 ## Despliegue
 
-El pipeline no despliega el sitio: son archivos estáticos que Apache sirve desde un clon del repositorio. Lo único que no es estático son las fichas con dirección propia y `/sitemap.xml`: Apache se las pide al servidor del mismo ambiente en `127.0.0.1` (producción, puerto 8080; testing, 8081). Esas reglas las escribe `instalar-web.sh` en `/etc/apache2/sitio/<dominio>.conf` y las agrega a los vhost que ya existían.
+El sitio son archivos estáticos que Apache sirve desde un clon del repositorio en el VPS. **Lo actualiza el pipeline**: con un push a `testing` o a `master` que toque `web/`, `admin/`, `scripts/vps/instalar-web.sh` o `scripts/actualizar-sitio.sh`, el trabajo «Desplegar al VPS» corre `scripts/actualizar-sitio.sh` después del servidor (ver «El sitio en el pipeline», abajo). Lo único que no es estático son las fichas con dirección propia y `/sitemap.xml`: Apache se las pide al servidor del mismo ambiente en `127.0.0.1` (producción, puerto 8080; testing, 8081). Esas reglas las escribe `instalar-web.sh` en `/etc/apache2/sitio/<dominio>.conf` y las agrega a los vhost que ya existían.
 
-- **Producción:** `/opt/vocesleft/web`, el mismo clon del panel. Se actualiza con `git -C /opt/vocesleft pull`.
+- **Producción:** `/opt/vocesleft/web`, el mismo clon del panel, en `master`. El pipeline lo actualiza con cada push a `master` que toque el sitio o el panel; a mano: `git -C /opt/vocesleft pull`.
 - **Testing:** un clon aparte en `/opt/vocesleft-web-test`, en la rama `testing`. Así lo que se prueba ahí no llega a vocesdeizquierda.com. Va con `X-Robots-Tag: noindex` para que Google no lo indexe. Para crearlo la primera vez, apunta el registro A de `testweb.vocesdeizquierda.com` al VPS y corre:
 
 ```
@@ -84,23 +84,24 @@ DOMINIO_WEB=testweb.vocesdeizquierda.com APP_DIR=/opt/vocesleft-web-test \
 RAMA_WEB=testing bash /opt/vocesleft/scripts/vps/instalar-web.sh
 ```
 
-Para actualizarlo: `git -C /opt/vocesleft-web-test pull`.
+El pipeline lo actualiza con cada push a `testing` que toque el sitio y, si todavía no existe, lo crea. A mano: `git -C /opt/vocesleft-web-test pull`.
+
+**El sitio en el pipeline.** El trabajo «Ver qué cambió» compara con el push anterior y decide dos cosas: si hay que probar, construir y desplegar el servidor (cambió `relay-server/`, `deploy-vps.sh` o el `Makefile`) y si hay que actualizar el sitio y el panel. Un cambio solo de `web/` no compila nada: va directo a «Desplegar al VPS», que solo actualiza el sitio. Cuando cambian los dos, primero va el servidor y después el sitio, en el mismo trabajo, así que en producción se aprueba una sola vez. Si las pruebas del servidor fallan, el sitio tampoco se actualiza, porque el sitio nuevo puede necesitar el servidor nuevo. Una ejecución manual (`test` o `prod`) actualiza los dos.
+
+`scripts/actualizar-sitio.sh` entra por SSH con las mismas variables que `deploy-vps.sh` y:
+
+1. trae lo último de la rama con `git merge --ff-only`. **Se detiene sin tocar nada** si el clon está en otra rama, si tiene archivos del repositorio cambiados a mano (los `.env` no cuentan) o si tiene commits que no están en GitHub. El error dice qué pasó; se arregla a mano y se vuelve a lanzar.
+2. corre `instalar-web.sh` de ese mismo clon, que deja al día las reglas de Apache y lo recarga.
+3. comprueba que `/` y `/sitemap.xml` respondan 200 por HTTPS en el propio VPS. Si no, el trabajo falla con la ruta a revisar.
+
+En producción el clon también sirve `/admin`: un push a `master` que cambie el panel lo actualiza sin `git pull` a mano.
 
 **Cuidado al pasar a `master`.** En cuanto el cambio llega al clon de producción, `/` deja de ser la presentación de la app y pasa a ser el dashboard. Con el hito 3 las secciones ya tienen contenido; antes de pasarlo, revisa que `CORS_ORIGENES_PUBLICO` de producción incluya `https://vocesdeizquierda.com` y `https://www.vocesdeizquierda.com`.
 
-**El hito 5, en orden.** Si el sitio llega antes que el servidor, los enlaces a las fichas dan error:
+**El hito 5, en orden.** El sitio necesita el servidor nuevo para las fichas; el pipeline ya los despliega en ese orden. Después de subirlo a `testing`:
 
-1. Despliega el servidor en testing (el pipeline de siempre). `deploy-vps.sh` agrega `SITIO_URL` y `SITIO_CARPETA_HOST` al `.env.test` si faltan, y el contenedor monta `/opt/vocesleft-web-test/web`.
-2. Trae el sitio y vuelve a correr el instalador, para que Apache aprenda las reglas nuevas:
-
-```
-git -C /opt/vocesleft-web-test pull
-DOMINIO_WEB=testweb.vocesdeizquierda.com APP_DIR=/opt/vocesleft-web-test \
-RAMA_WEB=testing bash /opt/vocesleft/scripts/vps/instalar-web.sh
-```
-
-3. Prueba que `https://testweb.vocesdeizquierda.com/sitemap.xml` liste las fichas y que una ficha (`/creador/<nombre>`) traiga su título en el código de la página (`curl -s <dirección> | grep og:title`).
-4. En producción, lo mismo con `/opt/vocesleft` y sin variables: `bash /opt/vocesleft/scripts/vps/instalar-web.sh`.
+1. Prueba que `https://testweb.vocesdeizquierda.com/sitemap.xml` liste las fichas y que una ficha (`/creador/<nombre>`) traiga su título en el código de la página (`curl -s <dirección> | grep og:title`).
+2. Si el pipeline creó el clon de testing por primera vez, reinicia el servidor de testing como dice su aviso, para que vea las páginas del sitio.
 
 ## Compartir y Google
 

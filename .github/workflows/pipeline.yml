@@ -8,6 +8,12 @@ on:
       - "scripts/deploy-vps.sh"
       - "Makefile"
       - ".github/workflows/pipeline.yml"
+      # El sitio y el panel: no construyen imagen, solo se actualizan en el
+      # VPS (scripts/actualizar-sitio.sh).
+      - "web/**"
+      - "admin/**"
+      - "scripts/vps/instalar-web.sh"
+      - "scripts/actualizar-sitio.sh"
   push:
     branches: [development, testing, master]
     paths:
@@ -15,6 +21,12 @@ on:
       - "scripts/deploy-vps.sh"
       - "Makefile"
       - ".github/workflows/pipeline.yml"
+      # El sitio y el panel: no construyen imagen, solo se actualizan en el
+      # VPS (scripts/actualizar-sitio.sh).
+      - "web/**"
+      - "admin/**"
+      - "scripts/vps/instalar-web.sh"
+      - "scripts/actualizar-sitio.sh"
   workflow_dispatch:
     inputs:
       ambiente:
@@ -39,8 +51,60 @@ env:
   IMAGE_NAME: ddsr1809/vocesleft-relay
 
 jobs:
+  cambios:
+    name: Ver que cambio
+    # El servidor (pruebas, imagen y despliegue del contenedor) solo cuando
+    # cambio algo suyo; el sitio y el panel (git pull en el VPS) solo cuando
+    # cambio algo de ellos. Un cambio de texto del sitio no espera 10 minutos
+    # de compilacion.
+    runs-on: ubuntu-latest
+    outputs:
+      servidor: ${{ steps.ver.outputs.servidor }}
+      sitio: ${{ steps.ver.outputs.sitio }}
+    steps:
+      - name: Descargar codigo
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Comparar con lo anterior
+        id: ver
+        shell: bash
+        env:
+          EVENTO: ${{ github.event_name }}
+          ANTES: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          servidor=true
+          sitio=true
+          desde="$BASE"
+          if [[ "$EVENTO" == "push" ]]; then desde="$ANTES"; fi
+
+          # Ejecucion manual, rama nueva o historia reescrita: todo.
+          if [[ "$EVENTO" != "workflow_dispatch" && -n "$desde" && ! "$desde" =~ ^0+$ ]] \
+             && git cat-file -e "${desde}^{commit}" 2>/dev/null; then
+            archivos="$(git diff --name-only "$desde" "$GITHUB_SHA")"
+            # El propio workflow cuenta para los dos: puede haber cambiado cualquiera.
+            if grep -qE '^(relay-server/|scripts/deploy-vps\.sh$|Makefile$|\.github/workflows/pipeline\.yml$)' <<<"$archivos"; then
+              servidor=true; else servidor=false; fi
+            if grep -qE '^(web/|admin/|scripts/vps/instalar-web\.sh$|scripts/actualizar-sitio\.sh$|\.github/workflows/pipeline\.yml$)' <<<"$archivos"; then
+              sitio=true; else sitio=false; fi
+          fi
+
+          echo "servidor=$servidor" >> "$GITHUB_OUTPUT"
+          echo "sitio=$sitio" >> "$GITHUB_OUTPUT"
+          {
+            echo "Servidor: $servidor"
+            echo ""
+            echo "Sitio y panel: $sitio"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   verificar-backend:
     name: Probar backend
+    needs: cambios
+    if: needs.cambios.outputs.servidor == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -238,15 +302,27 @@ jobs:
 
   desplegar:
     name: Desplegar al VPS
-    needs: construir-imagen
+    needs: [cambios, construir-imagen]
     # development no despliega: es el ambiente developer, que corre en local.
     # testing despliega al servidor de pruebas y master a produccion.
+    #
+    # Corre si la imagen salio bien o si no hacia falta imagen porque solo
+    # cambio el sitio. Si el servidor cambio y sus pruebas fallaron, no corre:
+    # el sitio nuevo podria necesitar el servidor nuevo (hito 5).
+    #
+    # El sitio va en este mismo trabajo, despues del servidor, para que en
+    # produccion se apruebe una sola vez.
     if: >-
-      (github.event_name == 'push' &&
-       (github.ref_name == 'testing' || github.ref_name == 'master')) ||
-      (github.event_name == 'workflow_dispatch' &&
-       (inputs.ambiente == 'test' ||
-        (inputs.ambiente == 'prod' && github.ref_name == 'master')))
+      !cancelled() &&
+      (needs.construir-imagen.result == 'success' ||
+       (needs.construir-imagen.result == 'skipped' &&
+        needs.cambios.outputs.servidor == 'false' &&
+        needs.cambios.outputs.sitio == 'true')) &&
+      ((github.event_name == 'push' &&
+        (github.ref_name == 'testing' || github.ref_name == 'master')) ||
+       (github.event_name == 'workflow_dispatch' &&
+        (inputs.ambiente == 'test' ||
+         (inputs.ambiente == 'prod' && github.ref_name == 'master'))))
     runs-on: ubuntu-latest
     concurrency:
       group: vocesleft-vps-deploy
@@ -284,6 +360,7 @@ jobs:
           chmod 600 "$HOME/.ssh/id_ed25519" "$HOME/.ssh/known_hosts"
 
       - name: Desplegar y comprobar salud
+        if: needs.cambios.outputs.servidor == 'true'
         shell: bash
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
@@ -295,6 +372,19 @@ jobs:
         run: |
           chmod +x scripts/deploy-vps.sh
           scripts/deploy-vps.sh "$DEPLOY_ENV" "${{ needs.construir-imagen.outputs.imagen }}"
+
+      - name: Actualizar sitio y panel
+        # Despues del servidor: las fichas del sitio las arma el servidor.
+        if: needs.cambios.outputs.sitio == 'true'
+        shell: bash
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_APP_DIR: ${{ secrets.VPS_APP_DIR }}
+        run: |
+          chmod +x scripts/actualizar-sitio.sh
+          scripts/actualizar-sitio.sh "$DEPLOY_ENV"
 
   etiquetar-version:
     name: Etiquetar version
