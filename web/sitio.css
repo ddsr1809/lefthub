@@ -209,7 +209,8 @@ a { color: var(--enlace); text-underline-offset: 0.18em; }
   text-decoration: none;
 }
 .menu a:hover { background: var(--superficie-alta); }
-.menu a[aria-current="page"] {
+.menu a[aria-current="page"],
+.menu a[aria-current="true"] {
   background: var(--acento);
   color: var(--acento-texto);
 }
@@ -337,16 +338,196 @@ a { color: var(--enlace); text-underline-offset: 0.18em; }
 .secciones strong::after { content: " →"; }
 .secciones span { display: block; margin-top: 0.4rem; color: var(--suave); font-size: 1.0625rem; line-height: 1.5; }
 
-/* --- Secciones que se llenan en el hito 3 ------------------------------- */
-.pronto {
-  margin-top: 2rem;
+/* --- Contenido de las secciones (contenido.js) ---------------------------- */
+.contenido { margin-top: 1.75rem; }
+.cargando, .explicacion, .nota-refresco { color: var(--suave); font-size: 1.0625rem; }
+.explicacion { margin-block: 0.25rem 1.25rem; max-width: 40em; }
+.nota-refresco { margin-bottom: 1.25rem; font-size: 0.9375rem; }
+.nota-refresco.fallo { color: var(--texto); font-weight: 700; }
+.lista { min-height: 12rem; }
+
+/* Cuando no hay nada que enseñar: una frase entera, no un hueco. */
+.vacio {
   max-width: 40rem;
   padding: 1.5rem 1.6rem 1.75rem;
   border: 1px dashed var(--borde);
   border-radius: 1rem;
   background: var(--superficie);
 }
-.pronto p + p { margin-top: 0.75rem; color: var(--suave); }
+.vacio p + p { margin-top: 0.6rem; color: var(--suave); }
+.vacio .vacio-titulo { color: var(--texto); font-weight: 800; font-size: 1.25rem; }
+.vacio .boton { margin-top: 0.5rem; }
+
+/* Qué se ve: Videos o Cortos, Hoy o Esta semana, Canales, Creadores o
+   Medios. Marcado con relleno y palomita, no solo con color. */
+.pestanas { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 1.5rem; }
+.pestana {
+  min-height: 3.25rem;
+  padding: 0.6rem 1.3rem;
+  border: 2px solid var(--borde);
+  border-radius: 999px;
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.pestana:hover { border-color: var(--suave); }
+.pestana[aria-pressed="true"] { border-color: var(--acento); background: var(--acento); color: var(--acento-texto); }
+.pestana[aria-pressed="true"]::before { content: "✓ "; }
+
+.grupo + .grupo { margin-top: 2.25rem; }
+.grupo > h2 {
+  margin-bottom: 1rem;
+  font-size: clamp(1.375rem, 2.8vw, 1.625rem);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+/* --- Tarjetas de video -------------------------------------------------- */
+.tarjetas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 1.25rem;
+}
+.letra-grande .tarjetas { grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); }
+.tarjeta {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--borde);
+  border-radius: 1.25rem;
+  background: var(--superficie);
+}
+.tarjeta.al-aire { border: 2px solid var(--vivo); }
+.miniatura { position: relative; display: block; aspect-ratio: 16 / 9; background: var(--superficie-alta); }
+.miniatura img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.insignia-vivo {
+  display: inline-block;
+  padding: 0.15rem 0.6rem;
+  border-radius: 0.5rem;
+  background: #B3261E;          /* blanco encima: 6.6:1 */
+  color: #FFFFFF;
+  font-size: 0.875rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.miniatura .insignia-vivo { position: absolute; top: 0.75rem; left: 0.75rem; }
+.tarjeta-texto { flex: 1; padding: 1rem 1.15rem 0.5rem; }
+.tarjeta-texto > * + * { margin-top: 0.3rem; }
+.puesto { color: var(--acento); font-weight: 800; }
+.quien, .detalle { color: var(--suave); font-size: 1rem; line-height: 1.45; }
+.quien a { color: var(--enlace); font-weight: 700; }
+.detalle { font-weight: 600; }
+.tarjeta h3 { font-size: 1.125rem; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+.movido { color: var(--acento); font-size: 1rem; }
+.tarjeta-boton { padding: 0.5rem 1.15rem 1.15rem; }
+
+/* El botón grande dice qué hace y a dónde va, como BotonGrande en la app. */
+.boton-grande {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 3.75rem;
+  padding: 0.6rem 1.25rem;
+  border: 2px solid transparent;
+  border-radius: 1rem;
+  background: var(--boton);
+  color: var(--boton-texto);
+  text-decoration: none;
+  line-height: 1.25;
+}
+.boton-grande:hover { filter: brightness(1.06); }
+.boton-titulo { font-size: 1.0625rem; font-weight: 800; }
+.boton-sub { font-size: 0.875rem; font-weight: 600; }
+.boton-grande.secundario { border-color: var(--borde); background: var(--superficie-alta); color: var(--texto); }
+.boton-grande.secundario:hover { border-color: var(--acento); filter: none; }
+.boton-grande.secundario .boton-sub { color: var(--suave); }
+
+/* --- Filas: el directorio y los enlaces de las fichas -------------------- */
+.filas { display: grid; gap: 0.6rem; }
+.fila {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 4.5rem;
+  padding: 0.75rem 1.1rem;
+  border: 1px solid var(--borde);
+  border-radius: 1rem;
+  background: var(--superficie);
+  color: var(--texto);
+  text-decoration: none;
+}
+.fila:hover { border-color: var(--acento); }
+.fila-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.fila-titulo { font-weight: 800; font-size: 1.125rem; line-height: 1.3; overflow-wrap: anywhere; }
+.fila-sub {
+  color: var(--suave);
+  font-size: 1rem;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.fila-flecha { color: var(--enlace); font-size: 1.375rem; font-weight: 800; }
+
+.avatar {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--superficie-alta);
+  color: var(--texto);
+  font-weight: 800;
+}
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.avatar.grande { width: 6rem; height: 6rem; font-size: 1.75rem; }
+
+/* --- Fichas ------------------------------------------------------------- */
+.ficha-cabecera { display: flex; align-items: center; gap: 1.25rem; }
+.ficha-bio { max-width: 40em; color: var(--suave); font-size: 1.125rem; }
+.ficha-bio a { font-weight: 700; }
+.canales { display: grid; gap: 1.25rem; }
+.bloque > .filas { max-width: 50rem; }
+.canal { max-width: 44rem; }
+.canal-nombre { margin-bottom: 0.6rem; overflow-wrap: anywhere; }
+.canal-botones { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 0.75rem; }
+.enlace-ficha { display: inline-flex; align-items: center; min-height: 3rem; margin-top: 0.25rem; font-weight: 700; }
+
+.filas-video { display: grid; gap: 0.6rem; max-width: 50rem; }
+.fila-video {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 4.5rem;
+  padding: 0.6rem;
+  border: 1px solid var(--borde);
+  border-radius: 0.9rem;
+  background: var(--superficie);
+  color: var(--texto);
+  text-decoration: none;
+}
+.fila-video:hover { border-color: var(--acento); }
+.fila-video img { flex-shrink: 0; width: 8.5rem; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 0.5rem; background: var(--superficie-alta); }
+.fila-video .fila-titulo { font-size: 1.0625rem; font-weight: 700; }
+.fila-video .fila-sub { display: block; overflow: visible; }
+@media (max-width: 30rem) {
+  .fila-video img { width: 6.5rem; }
+  .ficha-cabecera { flex-direction: column; align-items: flex-start; }
+}
+
+/* El bloque de la app al final de cada sección: en la computadora ya está
+   en el menú; en el teléfono el menú es la barra de abajo y no lo lleva. */
+@media (min-width: 56.01rem) {
+  .solo-telefono { display: none; }
+}
 
 /* --- La app ------------------------------------------------------------- */
 .app {
