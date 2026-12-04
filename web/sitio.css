@@ -1,0 +1,468 @@
+/* Estilos del dashboard (Inicio, Novedades, En vivo, Lo más visto y
+   Directorio). La presentación de la app (/la-app/) y los documentos legales
+   siguen con estilos.css.
+
+   Pensado para el mismo público que la app: letra grande, contraste de 7:1 o
+   más en el texto, objetivos de 48 px como mínimo y menús con palabras, sin
+   iconos que haya que adivinar. Los colores son los de la app
+   (android/…/ui/Tema.kt), con los mismos contrastes medidos. */
+
+@font-face {
+  font-family: Montserrat;
+  src: url("/fuentes/montserrat.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* --- Colores ------------------------------------------------------------ */
+/* Oscuro: gris profundo, no negro, porque en OLED el blanco sobre negro puro
+   cansa la vista. */
+:root {
+  color-scheme: dark;
+  --fondo: #15171B;
+  --superficie: #21252C;
+  --superficie-alta: #2B3038;
+  --borde: #3A414B;
+  --texto: #F2F4F6;          /* 15.2:1 */
+  --suave: #A8B0BA;          /*  8.1:1 */
+  --enlace: #FFE3DA;
+  --acento: #FFB020;         /* ámbar de la app, 9.4:1 */
+  --acento-texto: #241A05;
+  --vivo: #FF7A69;
+  --foco: #F8961E;
+  --sombra: rgba(8, 9, 11, 0.5);
+  --boton: linear-gradient(45deg, #F0502A, #F8961E);
+  --boton-texto: #15171B;
+  --franja: #3A2A12;
+}
+/* Claro: el del sistema si la persona no ha elegido; el que eligió, si sí. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-tema="oscuro"]) {
+    color-scheme: light;
+    --fondo: #FAFAF8;
+    --superficie: #FFFFFF;
+    --superficie-alta: #F0F1F3;
+    --borde: #C9CDD3;
+    --texto: #14161A;        /* 16.1:1 */
+    --suave: #525A64;        /*  7.6:1 */
+    --enlace: #8A4B00;       /*  7.2:1 */
+    --acento: #8A4B00;
+    --acento-texto: #FFFFFF;
+    --vivo: #A32316;
+    --foco: #C2410C;
+    --sombra: rgba(20, 22, 26, 0.12);
+    --boton-texto: #15171B;
+    --franja: #FFF1DC;
+  }
+}
+:root[data-tema="claro"] {
+  color-scheme: light;
+  --fondo: #FAFAF8;
+  --superficie: #FFFFFF;
+  --superficie-alta: #F0F1F3;
+  --borde: #C9CDD3;
+  --texto: #14161A;
+  --suave: #525A64;
+  --enlace: #8A4B00;
+  --acento: #8A4B00;
+  --acento-texto: #FFFFFF;
+  --vivo: #A32316;
+  --foco: #C2410C;
+  --sombra: rgba(20, 22, 26, 0.12);
+  --boton-texto: #15171B;
+  --franja: #FFF1DC;
+}
+
+/* --- Base --------------------------------------------------------------- */
+/* Todo va en rem: «Letra grande» solo cambia este tamaño y lo demás crece
+   con él, también los botones. */
+html { font-size: 100%; -webkit-text-size-adjust: 100%; }
+html.letra-grande { font-size: 118.75%; }
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--fondo);
+  color: var(--texto);
+  font-family: Montserrat, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 1.1875rem;
+  line-height: 1.6;
+}
+h1, h2, h3, p, ul, dl, dd { margin: 0; }
+ul { padding: 0; list-style: none; }
+a { color: var(--enlace); text-underline-offset: 0.18em; }
+:focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+[hidden] { display: none !important; }
+
+.saltar {
+  position: absolute;
+  left: 1rem;
+  top: -10rem;
+  z-index: 20;
+  padding: 0.75rem 1.25rem;
+  border-radius: 0.5rem;
+  background: var(--acento);
+  color: var(--acento-texto);
+  font-weight: 800;
+}
+.saltar:focus { top: 1rem; }
+
+/* Solo en testing y en la computadora del desarrollador, para no confundir
+   las cifras de pruebas con las reales. */
+.aviso-pruebas {
+  padding: 0.5rem 1.5rem;
+  background: var(--franja);
+  color: var(--texto);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* --- Barra de arriba ---------------------------------------------------- */
+.arriba {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  padding: 0.9rem clamp(1rem, 3vw, 2rem);
+  border-bottom: 1px solid var(--borde);
+  background: var(--fondo);
+}
+.marca {
+  margin-right: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 3rem;
+  color: var(--texto);
+  font-size: 1.1875rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  text-decoration: none;
+}
+.marca img { display: block; width: 2.75rem; height: 2.75rem; flex-shrink: 0; }
+.ajustes { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+/* Interruptores de lectura. aria-pressed dice si están puestos; se marcan
+   con relleno y una palomita, no solo con el color. */
+.ajuste {
+  min-height: 3rem;
+  padding: 0.5rem 1rem;
+  border: 2px solid var(--borde);
+  border-radius: 999px;
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.ajuste:hover { border-color: var(--suave); }
+.ajuste[aria-pressed="true"] {
+  border-color: var(--acento);
+  background: var(--acento);
+  color: var(--acento-texto);
+}
+.ajuste[aria-pressed="true"]::before { content: "✓ "; }
+.idioma {
+  display: inline-flex;
+  align-items: center;
+  min-height: 3rem;
+  padding: 0 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.idioma:hover { text-decoration: underline; }
+
+/* --- Cuerpo: menú a la izquierda, contenido a la derecha ---------------- */
+.cuerpo {
+  display: grid;
+  grid-template-columns: 15.5rem minmax(0, 1fr);
+  min-height: calc(100vh - 5rem);
+}
+.menu {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  max-height: 100vh;
+  overflow-y: auto;
+  padding: 1.5rem 1rem 2rem;
+}
+.menu ul { display: grid; gap: 0.35rem; }
+.menu a {
+  display: flex;
+  align-items: center;
+  min-height: 3.5rem;
+  padding: 0.5rem 1.1rem;
+  border-radius: 0.75rem;
+  color: var(--texto);
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-decoration: none;
+}
+.menu a:hover { background: var(--superficie-alta); }
+.menu a[aria-current="page"] {
+  background: var(--acento);
+  color: var(--acento-texto);
+}
+.menu-app {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--borde);
+  display: grid;
+  gap: 0.9rem;
+}
+.menu-app p { color: var(--suave); font-size: 0.9375rem; line-height: 1.45; }
+.menu .menu-app a.enlace-app {
+  min-height: 3rem;
+  padding: 0.25rem 0;
+  color: var(--enlace);
+  font-size: 1rem;
+  text-decoration: underline;
+}
+.menu .menu-app a.enlace-app:hover { background: none; }
+
+.columna { min-width: 0; display: flex; flex-direction: column; border-left: 1px solid var(--borde); }
+.principal {
+  flex: 1;
+  width: min(68rem, 100%);
+  padding: clamp(1.75rem, 4vw, 3rem) clamp(1rem, 4vw, 3rem) 3.5rem;
+}
+.principal h1 {
+  font-size: clamp(2rem, 4.6vw, 2.75rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.bajada {
+  margin-top: 0.9rem;
+  max-width: 38em;
+  color: var(--suave);
+  font-size: 1.1875rem;
+  line-height: 1.55;
+}
+.bloque { margin-top: clamp(2.25rem, 5vw, 3.25rem); }
+.bloque > h2 {
+  font-size: clamp(1.375rem, 2.8vw, 1.625rem);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.bloque > h2 + * { margin-top: 1.1rem; }
+
+/* --- Cifras del Inicio -------------------------------------------------- */
+.cifras {
+  display: grid;
+  /* Seis cifras: tres por renglón, o dos en el teléfono. */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+@media (max-width: 40rem) {
+  .cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+  .letra-grande .cifras { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 40.01rem) and (max-width: 80rem) {
+  .letra-grande .cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.cifras > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  padding: 1.25rem 1.4rem;
+  border: 1px solid var(--borde);
+  border-radius: 1rem;
+  background: var(--superficie);
+  container-type: inline-size;
+}
+.cifras dt { color: var(--suave); font-size: 1rem; font-weight: 600; line-height: 1.35; }
+.cifras dd {
+  /* Se achica con su tarjeta: «184,320» cabe en un renglón en cualquier
+     ancho. */
+  font-size: min(2.5rem, 19cqi);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cifras .en-vivo dd { color: var(--vivo); }
+.cifras[aria-busy="true"] dd { color: var(--borde); }
+.actualizado { margin-top: 0.9rem; color: var(--suave); font-size: 0.9375rem; }
+
+/* Cuando el servidor no contesta. */
+.problema {
+  margin-block: 1.1rem;
+  padding: 1.25rem 1.4rem;
+  border: 2px solid var(--vivo);
+  border-radius: 1rem;
+  background: var(--superficie);
+}
+.problema p { max-width: 36em; }
+.problema button { margin-top: 1rem; }
+
+/* --- Tarjetas de secciones ---------------------------------------------- */
+.secciones {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem;
+}
+.secciones a {
+  display: block;
+  height: 100%;
+  padding: 1.25rem 1.4rem 1.4rem;
+  border: 1px solid var(--borde);
+  border-radius: 1rem;
+  background: var(--superficie);
+  color: var(--texto);
+  text-decoration: none;
+}
+.secciones a:hover { border-color: var(--acento); box-shadow: 0 0.5rem 1.5rem var(--sombra); }
+.secciones strong {
+  display: block;
+  color: var(--enlace);
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.secciones strong::after { content: " →"; }
+.secciones span { display: block; margin-top: 0.4rem; color: var(--suave); font-size: 1.0625rem; line-height: 1.5; }
+
+/* --- Secciones que se llenan en el hito 3 ------------------------------- */
+.pronto {
+  margin-top: 2rem;
+  max-width: 40rem;
+  padding: 1.5rem 1.6rem 1.75rem;
+  border: 1px dashed var(--borde);
+  border-radius: 1rem;
+  background: var(--superficie);
+}
+.pronto p + p { margin-top: 0.75rem; color: var(--suave); }
+
+/* --- La app ------------------------------------------------------------- */
+.app {
+  padding: 1.5rem 1.6rem 1.75rem;
+  border-radius: 1rem;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+}
+.app p { max-width: 36em; }
+.app .acciones { margin-top: 1.25rem; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; }
+.app .acciones a:not(.boton-tienda) { display: inline-flex; align-items: center; min-height: 3rem; font-weight: 700; }
+
+/* El naranja del logo con texto oscuro: 5:1 o más en los dos temas. */
+.boton-tienda,
+.boton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 3.5rem;
+  padding: 0.8rem 1.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--boton);
+  color: var(--boton-texto);
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 800;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+}
+.boton-tienda:hover, .boton:hover { filter: brightness(1.06); }
+.boton-tienda svg { flex-shrink: 0; }
+.menu .boton-tienda {
+  min-height: 3.25rem;
+  padding: 0.7rem 1.1rem;
+  font-size: 0.9375rem;
+  color: var(--boton-texto);
+}
+.menu .boton-tienda:hover { background: var(--boton); }
+
+/* --- Pie ---------------------------------------------------------------- */
+.pie-sitio {
+  width: min(68rem, 100%);
+  padding: 2rem clamp(1rem, 4vw, 3rem) 2.5rem;
+  border-top: 1px solid var(--borde);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.75rem 2rem;
+  color: var(--suave);
+  font-size: 1rem;
+}
+.pie-sitio .pie-nota { flex: 1 1 22rem; max-width: 36em; }
+.pie-sitio nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; }
+.pie-sitio nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 3rem;
+  color: var(--texto);
+  font-weight: 600;
+}
+
+/* --- Teléfono: el menú baja a una barra fija, como en la app ------------ */
+@media (max-width: 56rem) {
+  .cuerpo { display: block; }
+  .menu {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 10;
+    max-height: none;
+    overflow: visible;
+    padding: 0.35rem 0.25rem calc(0.35rem + env(safe-area-inset-bottom));
+    border-right: 0;
+    border-top: 1px solid var(--borde);
+    background: var(--superficie);
+    box-shadow: 0 -0.5rem 1.5rem var(--sombra);
+  }
+  .menu ul { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.2rem; }
+  /* Solo palabras, como la barra de la app. El tamaño sigue al ancho de la
+     pantalla y no a «Letra grande»: cinco palabras tienen que caber en un
+     teléfono de 320 px. «Lo más visto» puede ir en dos renglones. */
+  .menu a {
+    justify-content: center;
+    min-height: 3.75rem;
+    padding: 0.35rem 0.15rem;
+    border-radius: 0.6rem;
+    font-size: clamp(11.5px, 3.45vw, 17px);
+    letter-spacing: -0.01em;
+    line-height: 1.15;
+    text-align: center;
+    hyphens: none;
+  }
+  .menu-app { display: none; }
+  .columna { border-left: 0; }
+  /* Arriba: logo e idioma en un renglón y los ajustes en el siguiente. */
+  .idioma { order: 2; }
+  .ajustes { order: 3; flex-basis: 100%; }
+  /* Que la barra no tape el final de la página. */
+  .columna { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+  .arriba { padding-block: 0.6rem; gap: 0.5rem 0.75rem; }
+  .marca { gap: 0.55rem; }
+  /* El nombre y el idioma comparten renglón: siguen al ancho de la pantalla
+     y no a «Letra grande», que sí agranda todo lo de abajo. */
+  .marca span { font-size: clamp(15px, 4.6vw, 19px); }
+  .idioma { font-size: clamp(14px, 4.2vw, 16px); }
+  .cifras > div { padding: 1rem 1.1rem; }
+  .marca img { width: clamp(34px, 10vw, 40px); height: clamp(34px, 10vw, 40px); }
+}
+@media (max-width: 24rem) {
+  .idioma { padding-inline: 0.25rem; }
+  .ajuste { padding-inline: 0.7rem; font-size: 0.875rem; }
+  .cifras > div { padding: 1rem 1.1rem; }
+}
+
+@media print {
+  .menu, .ajustes, .saltar, .aviso-pruebas { display: none; }
+  .cuerpo { display: block; }
+}

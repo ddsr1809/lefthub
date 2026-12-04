@@ -2,105 +2,114 @@
 <html lang="es" data-en="/en/">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Voces de Izquierda</title>
-<meta name="description" content="Sigue a los creadores que te interesan y recibe un aviso en tu teléfono cuando publican.">
+<meta name="description" content="Los creadores de Voces de Izquierda en un solo lugar: quién está en vivo, qué publicaron y lo más visto. Un toque abre el video en YouTube.">
 <meta name="theme-color" content="#15171B">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="dark light">
 <link rel="canonical" href="https://vocesdeizquierda.com/">
 <link rel="alternate" hreflang="es" href="https://vocesdeizquierda.com/">
 <link rel="alternate" hreflang="en" href="https://vocesdeizquierda.com/en/">
 <link rel="alternate" hreflang="x-default" href="https://vocesdeizquierda.com/">
 <script src="/idioma.js"></script>
+<script src="/ajustes.js"></script>
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="apple-touch-icon" href="/icono-512.png">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="es_MX">
 <meta property="og:url" content="https://vocesdeizquierda.com/">
 <meta property="og:title" content="Voces de Izquierda">
-<meta property="og:description" content="Sigue a los creadores que te interesan y recibe un aviso en tu teléfono cuando publican.">
+<meta property="og:description" content="Los creadores de Voces de Izquierda en un solo lugar: quién está en vivo, qué publicaron y lo más visto. Un toque abre el video en YouTube.">
 <meta property="og:image" content="https://vocesdeizquierda.com/icono-512.png">
 <link rel="preload" href="/fuentes/montserrat.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/estilos.css">
+<link rel="stylesheet" href="/sitio.css">
+<script src="/sitio.js" defer></script>
 </head>
 <body>
+<a class="saltar" href="#contenido">Ir al contenido</a>
 
-<header class="portada">
-  <div class="barra">
-    <a class="idioma" href="/en/" lang="en" hreflang="en" data-idioma="en" aria-label="Read this page in English">English</a>
+<header class="arriba">
+  <a class="marca" href="/" aria-label="Voces de Izquierda, inicio">
+    <img src="/logo.svg" width="44" height="44" alt="">
+    <span>Voces de Izquierda</span>
+  </a>
+  <div class="ajustes" role="group" aria-label="Ajustes de lectura">
+    <button type="button" class="ajuste" data-ajuste="letra" aria-pressed="false">Letra grande</button>
+    <button type="button" class="ajuste" data-ajuste="tema" aria-pressed="false">Fondo claro</button>
   </div>
-  <div class="portada-caja">
-    <div>
-      <h1>Voces de Izquierda</h1>
-      <p class="entrada">Sigue a los creadores que te interesan y recibe un aviso en tu teléfono cuando publican.</p>
-      <div class="descarga">
-        <a class="boton-tienda" href="https://play.google.com/store/apps/details?id=com.vocesdeizquierda.lefthub">
-          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>
-          Descárgala gratis en Google Play
-        </a>
-        <p class="estado-nota">Para Android. Pronto en iPhone.</p>
-      </div>
-    </div>
-    <div class="emblema">
-      <svg class="ondas" viewBox="15 15 78 78" aria-hidden="true" focusable="false">
-        <defs>
-          <linearGradient id="onda" gradientUnits="userSpaceOnUse" x1="62" y1="30" x2="150" y2="-50">
-            <stop offset="0" stop-color="#E02A3A"/>
-            <stop offset=".3" stop-color="#F0502A"/>
-            <stop offset="1" stop-color="#F8961E"/>
-          </linearGradient>
-        </defs>
-        <path pathLength="1" style="--i:0" opacity="0.85" d="M69.28 6.31A32 32 0 0 1 88.24 36.66"/>
-        <path pathLength="1" style="--i:1" opacity="0.7" d="M74.16 -4.66A44 44 0 0 1 100.23 37.08"/>
-        <path pathLength="1" style="--i:2" opacity="0.56" d="M79.85 -17.45A58 58 0 0 1 114.22 37.56"/>
-        <path pathLength="1" style="--i:3" opacity="0.43" d="M86.36 -32.06A74 74 0 0 1 130.21 38.12"/>
-        <path pathLength="1" style="--i:4" opacity="0.32" d="M93.68 -48.51A92 92 0 0 1 148.20 38.75"/>
-        <path pathLength="1" style="--i:5" opacity="0.23" d="M101.81 -66.78A112 112 0 0 1 168.19 39.45"/>
-        <path pathLength="1" style="--i:6" opacity="0.15" d="M110.76 -86.88A134 134 0 0 1 190.18 40.22"/>
-        <path pathLength="1" style="--i:7" opacity="0.09" d="M120.52 -108.80A158 158 0 0 1 214.16 41.05"/>
-      </svg>
-      <img src="/logo.svg" width="232" height="232" alt="Logo de Voces de Izquierda Hub: un puño que sostiene un megáfono">
-    </div>
-  </div>
+  <a class="idioma" href="/en/" lang="en" hreflang="en" data-idioma="en" aria-label="Read this page in English">English</a>
 </header>
 
-<main class="contenido">
-  <h2>Qué tiene la app</h2>
-  <dl class="funciones">
-    <div>
-      <dt>Directorio</dt>
-      <dd>Creadores ordenados por tema: política, noticias, música y más. Cada uno con los lugares donde publica.</dd>
+<div class="cuerpo">
+  <nav class="menu" aria-label="Secciones">
+    <ul>
+      <li><a href="/" aria-current="page">Inicio</a></li>
+      <li><a href="/novedades/">Novedades</a></li>
+      <li><a href="/en-vivo/">En vivo</a></li>
+      <li><a href="/lo-mas-visto/">Lo más visto</a></li>
+      <li><a href="/directorio/">Directorio</a></li>
+    </ul>
+    <div class="menu-app">
+      <p>Para que te avise cuando publican, usa la app.</p>
+      <a class="boton-tienda" href="https://play.google.com/store/apps/details?id=com.vocesdeizquierda.lefthub"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg> Google Play</a>
+      <a class="enlace-app" href="/la-app/">Qué tiene la app</a>
     </div>
-    <div>
-      <dt>Avisos</dt>
-      <dd>Toca «Avísame cuando publique» en un creador y te llega una notificación cada vez que sube algo nuevo.</dd>
-    </div>
-    <div>
-      <dt>Novedades</dt>
-      <dd>Lo último de quienes sigues, en un solo lugar. Un toque abre el video en YouTube, TikTok, Twitch o donde se haya publicado.</dd>
-    </div>
-    <div>
-      <dt>Fácil de leer</dt>
-      <dd>Letra más grande y fondo claro u oscuro, a tu gusto.</dd>
-    </div>
-  </dl>
+  </nav>
 
-  <section class="contacto" id="contacto" aria-labelledby="titulo-contacto">
-    <h2 id="titulo-contacto">Contacto</h2>
-    <p>¿Dudas, un enlace que no funciona, o eres creador y quieres aparecer en el directorio? Escríbenos a <a href="mailto:d2600.dev@gmail.com">d2600.dev@gmail.com</a>.</p>
-    <p><a href="/contacto/">Más formas de contacto</a></p>
+  <div class="columna">
+<main id="contenido" class="principal">
+  <h1>Inicio</h1>
+  <p class="bajada">Los creadores de Voces de Izquierda en un solo lugar: quién está en vivo, qué publicaron y lo más visto. Un toque abre el video en YouTube.</p>
+
+  <section class="bloque" aria-labelledby="titulo-cifras">
+    <h2 id="titulo-cifras">En cifras</h2>
+    <dl class="cifras" data-totales aria-busy="true">
+        <div class="en-vivo"><dt>En vivo ahora</dt><dd data-cifra="enVivo">—</dd></div>
+        <div><dt>Videos</dt><dd data-cifra="videos">—</dd></div>
+        <div><dt>Cortos</dt><dd data-cifra="cortos">—</dd></div>
+        <div><dt>Creadores</dt><dd data-cifra="creadores">—</dd></div>
+        <div><dt>Medios</dt><dd data-cifra="medios">—</dd></div>
+        <div><dt>Canales de YouTube</dt><dd data-cifra="canales">—</dd></div>
+    </dl>
+    <p class="actualizado" data-actualizado hidden></p>
+    <noscript><p class="actualizado">Para ver las cifras hace falta JavaScript. Las secciones del menú funcionan sin él.</p></noscript>
+  </section>
+
+  <section class="bloque" aria-labelledby="titulo-secciones">
+    <h2 id="titulo-secciones">Qué hay en el sitio</h2>
+    <ul class="secciones">
+        <li><a href="/novedades/"><strong>Novedades</strong><span>Lo último que publicaron los creadores y medios del directorio: videos y cortos.</span></a></li>
+        <li><a href="/en-vivo/"><strong>En vivo</strong><span>Quién del directorio está transmitiendo en vivo ahora mismo.</span></a></li>
+        <li><a href="/lo-mas-visto/"><strong>Lo más visto</strong><span>Los videos más vistos de hoy y de la semana entre los creadores del directorio.</span></a></li>
+        <li><a href="/directorio/"><strong>Directorio</strong><span>Todos los canales de YouTube, creadores y medios, por grupo: General, Televisión pública y Política y gobierno.</span></a></li>
+    </ul>
+  </section>
+
+  <section class="bloque app" aria-labelledby="titulo-app">
+    <h2 id="titulo-app">La app</h2>
+    <p>Sigue a los creadores que te interesan y recibe un aviso en tu teléfono cada vez que publican.</p>
+    <div class="acciones">
+      <a class="boton-tienda" href="https://play.google.com/store/apps/details?id=com.vocesdeizquierda.lefthub">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>
+        Descárgala gratis en Google Play
+      </a>
+      <a href="/la-app/">Qué tiene la app</a>
+    </div>
   </section>
 </main>
 
-<footer class="pie">
-  <p class="pie-nota">La app no reproduce ni guarda videos. Te avisa y te lleva a la app oficial de cada plataforma.</p>
-  <nav aria-label="Documentos legales">
-    <a href="/privacidad/">Privacidad</a>
-    <a href="/condiciones/">Condiciones</a>
-    <a href="/contacto/">Contacto</a>
+<footer class="pie-sitio">
+  <p class="pie-nota">El sitio no reproduce ni guarda videos: te lleva a YouTube.</p>
+  <nav aria-label="Más información">
+      <a href="/la-app/">La app</a>
+      <a href="/privacidad/">Privacidad</a>
+      <a href="/condiciones/">Condiciones</a>
+      <a href="/contacto/">Contacto</a>
   </nav>
   <p>© 2026 Voces de Izquierda</p>
 </footer>
+  </div>
+</div>
 
 </body>
 </html>
