@@ -24,6 +24,8 @@
 <link rel="preload" href="/fuentes/montserrat.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/sitio.css">
 <script src="/sitio.js" defer></script>
+<script src="/formatos.js" defer></script>
+<script src="/contenido.js" defer></script>
 </head>
 <body>
 <a class="saltar" href="#contenido">Skip to content</a>
@@ -57,9 +59,41 @@
   </nav>
 
   <div class="columna">
-<main id="contenido" class="principal">
+<main id="contenido" class="principal" data-seccion="inicio">
   <h1>Home</h1>
   <p class="bajada">The Voces de Izquierda creators in one place: who is live, what they posted and what is most viewed. One tap opens the video on YouTube.</p>
+
+  <form class="buscador buscador-inicio" role="search" action="/en/directory/" method="get">
+    <label for="buscar-inicio">Search for a channel, creator or outlet</label>
+    <div class="buscador-fila">
+      <input type="search" id="buscar-inicio" class="buscar-entrada" name="q" autocomplete="off" spellcheck="false" enterkeyhint="search" required>
+      <button type="submit" class="boton">Search</button>
+    </div>
+  </form>
+
+  <div class="tablero">
+    <section class="panel en-vivo" aria-labelledby="titulo-panel-vivo" data-panel="en-vivo">
+      <h2 id="titulo-panel-vivo">Live now</h2>
+      <div class="panel-contenido" data-panel-contenido aria-busy="true">
+        <noscript><p class="panel-vacio">This card needs JavaScript.</p></noscript>
+      </div>
+      <a class="ver-todo" href="/en/live/">See everyone who is live</a>
+    </section>
+    <section class="panel" aria-labelledby="titulo-panel-novedades" data-panel="novedades">
+      <h2 id="titulo-panel-novedades">Latest videos</h2>
+      <div class="panel-contenido" data-panel-contenido aria-busy="true">
+        <noscript><p class="panel-vacio">This card needs JavaScript.</p></noscript>
+      </div>
+      <a class="ver-todo" href="/en/whats-new/">See everything that's new</a>
+    </section>
+    <section class="panel" aria-labelledby="titulo-panel-visto" data-panel="lo-mas-visto">
+      <h2 id="titulo-panel-visto">This week's most viewed</h2>
+      <div class="panel-contenido" data-panel-contenido aria-busy="true">
+        <noscript><p class="panel-vacio">This card needs JavaScript.</p></noscript>
+      </div>
+      <a class="ver-todo" href="/en/most-viewed/?periodo=semana">See most viewed</a>
+    </section>
+  </div>
 
   <section class="bloque" aria-labelledby="titulo-cifras">
     <h2 id="titulo-cifras">By the numbers</h2>
