@@ -18,6 +18,7 @@ Testing y producción corren en un solo VPS de Vultr (`216.238.70.157`), cada un
 | `/opt/vocesleft/runtime/{test,prod}/` | `docker-compose.yml` y `.env.imagen` que administra el pipeline. No hacer `git pull` ni `build` aquí |
 | `/root/.config/vocesleft/fcm-{prod,test}.json` | Credenciales de FCM, `chown root:101`, `chmod 640` |
 | `/opt/vocesleft-datos` | Clon aparte del respaldo `datos/` |
+| `/opt/vocesleft-web-test` | Clon en la rama `testing` del que sale testweb.vocesdeizquierda.com |
 
 ## Contenedores
 
@@ -26,7 +27,7 @@ Testing y producción corren en un solo VPS de Vultr (`216.238.70.157`), cada un
 
 ## Apache
 
-Cada dominio tiene un vhost que pasa `/` al puerto del servidor, excepto `/admin` (alias a la carpeta del panel) y `/.well-known/acme-challenge/`. El sitio legal `vocesdeizquierda.com` se instala con `scripts/vps/instalar-web.sh` desde `web/`.
+Cada dominio tiene un vhost que pasa `/` al puerto del servidor, excepto `/admin` (alias a la carpeta del panel) y `/.well-known/acme-challenge/`. El sitio `vocesdeizquierda.com` se instala con `scripts/vps/instalar-web.sh` desde `web/`; el de testing, `testweb.vocesdeizquierda.com`, desde un clon aparte en la rama `testing` (ver [Sitio](sitio.md#despliegue)).
 
 ## Proyectos de Google
 
