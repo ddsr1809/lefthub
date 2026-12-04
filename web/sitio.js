@@ -1,7 +1,7 @@
 // Lo común del dashboard: a qué servidor se pide, cómo se piden los datos de
 // la API pública (/api/publico) y qué ve la persona cuando el servidor no
-// contesta. Por ahora solo el Inicio pinta datos (las cifras); las secciones
-// se llenan en el hito 3 con Voces.pedir().
+// contesta. Aquí se pintan las cifras del Inicio; las secciones y las fichas
+// las llena contenido.js con Voces.pedir().
 (function () {
   'use strict';
 
@@ -25,6 +25,7 @@
       servidor: 'El servidor tuvo un problema. Vuelve a intentar en un momento.',
       ocupado: 'Hay mucha gente consultando en este momento. Vuelve a intentar en un minuto.',
       mantenimiento: 'Estamos dando mantenimiento al servicio. Vuelve en un rato.',
+      noExiste: 'No encontramos lo que buscas.',
       reintentar: 'Volver a intentar',
       actualizado: 'Cifras actualizadas a las '
     },
@@ -35,6 +36,7 @@
       servidor: 'The server had a problem. Please try again in a moment.',
       ocupado: 'A lot of people are checking right now. Please try again in a minute.',
       mantenimiento: "We're doing maintenance on the service. Please come back in a little while.",
+      noExiste: "We couldn't find what you're looking for.",
       reintentar: 'Try again',
       actualizado: 'Numbers updated at '
     }
@@ -43,8 +45,9 @@
 
   /**
    * Pide una ruta de la API pública, p. ej. pedir('totales'). Si algo sale
-   * mal, rechaza con un Error cuyo `tipo` es 'red', 'servidor', 'ocupado' o
-   * 'mantenimiento', y cuyo `message` ya se le puede mostrar a la persona.
+   * mal, rechaza con un Error cuyo `tipo` es 'red', 'servidor', 'ocupado',
+   * 'mantenimiento' o 'no-existe' (una ficha que ya no está), y cuyo
+   * `message` ya se le puede mostrar a la persona.
    */
   function pedir(ruta) {
     var control = window.AbortController ? new AbortController() : null;
@@ -63,6 +66,7 @@
           throw fallo('mantenimiento', idioma === 'es' && cuerpo.message ? cuerpo.message : t.mantenimiento);
         }
         if (r.status === 429) throw fallo('ocupado', t.ocupado);
+        if (r.status === 404) throw fallo('no-existe', t.noExiste);
         throw fallo('servidor', t.servidor);
       });
     }, function () {
@@ -141,8 +145,16 @@
     else document.body.insertBefore(aviso, document.body.firstChild);
   }
 
+  // El enlace al otro idioma lleva la misma consulta: la ficha de quién se
+  // está viendo (?id=…) o la lista elegida.
+  function idiomaConConsulta() {
+    var enlace = document.querySelector('a.idioma');
+    if (enlace && location.search) enlace.setAttribute('href', enlace.getAttribute('href').split('?')[0] + location.search);
+  }
+
   function iniciar() {
     avisoDePruebas();
+    idiomaConConsulta();
     cargarCifras();
   }
 

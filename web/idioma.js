@@ -24,7 +24,8 @@
   var quiere = elegido() || (navegador && !/^es\b/i.test(navegador) ? 'en' : 'es');
 
   if (raiz.lang === 'es' && enIngles && quiere === 'en' && !robot) {
-    location.replace(enIngles + (ANCLAS[location.hash] || ''));
+    // Con la consulta: la ficha de alguien (?id=…) es la misma en inglés.
+    location.replace(enIngles + location.search + (ANCLAS[location.hash] || ''));
     return;
   }
 
