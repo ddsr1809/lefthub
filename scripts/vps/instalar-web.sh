@@ -51,7 +51,7 @@ VHOST_SSL="/etc/apache2/sites-available/$DOMINIO_WEB-le-ssl.conf"
 # El servidor que arma las fichas y el mapa del sitio. Su configuracion vive
 # en el clon principal, aunque el sitio de testing salga de otro.
 CONFIG_DIR="${CONFIG_DIR:-/opt/vocesleft}"
-if [[ "$DOMINIO_WEB" == "vocesdeizquierda.com" ]]; then AMBIENTE_API=prod; else AMBIENTE_API=test; fi
+if [[ "$DOMINIO_WEB" == "vocesdeizquierda.com" ]]; then AMBIENTE_API=prod; else AMBIENTE_API="test"; fi
 if [[ -z "${PUERTO_API:-}" ]]; then
   PUERTO_API="$(grep -E '^PUERTO_HOST=' "$CONFIG_DIR/relay-server/.env.$AMBIENTE_API" 2>/dev/null \
     | tail -n 1 | cut -d= -f2- | tr -d "\"' \r" || true)"
