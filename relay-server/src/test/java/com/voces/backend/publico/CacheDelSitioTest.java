@@ -124,8 +124,9 @@ class CacheDelSitioTest {
         Dtos.CreadorDto dto = new Dtos.CreadorDto(creador, "Ana", "politica", "Bio", "https://foto",
                 List.of(), List.of(canal), List.of(medio), null, Clase.POLITICA);
 
-        PublicoDtos.Creador publico = SitioService.creador(dto);
+        PublicoDtos.Creador publico = SitioService.creador(dto, "ana");
         assertEquals("Ana", publico.nombre());
+        assertEquals("ana", publico.slug());
         assertEquals(Clase.POLITICA, publico.clase());
         assertEquals(List.of(medio), publico.medios());
         assertEquals(1, publico.canales().size());
@@ -139,6 +140,6 @@ class CacheDelSitioTest {
     private static PublicoDtos.Video directo(String id, String nombre, String clase) {
         return new PublicoDtos.Video(id, "t", null, "https://youtube.com/watch?v=" + id, "youtube",
                 "video", "en_vivo", true, false, AHORA, null, null,
-                null, nombre, null, null, null, clase);
+                null, null, nombre, null, null, null, null, clase);
     }
 }

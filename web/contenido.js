@@ -523,8 +523,8 @@
 
   /** La ficha de quien lo publicó: el creador o, en el canal propio de un medio, el medio. */
   function fichaDeQuien(video) {
-    if (video.creadorId) return F.urlDeFicha('creador', video.creadorId, idioma);
-    if (video.medioId) return F.urlDeFicha('medio', video.medioId, idioma);
+    if (video.creadorId) return F.urlDeFicha('creador', video.creadorId, idioma, video.creadorSlug);
+    if (video.medioId) return F.urlDeFicha('medio', video.medioId, idioma, video.medioSlug);
     return null;
   }
 
@@ -861,12 +861,12 @@
         creadores: {
           nombre: t.creadores, cosas: creadores, general: t.creadores,
           como: { textos: F.BUSCAR_EN.creador, clase: function (c) { return c.clase; }, lleva: F.etiquetaLlevaCreador },
-          fila: function (c) { return filaDirectorio(F.urlDeFicha('creador', c.id, idioma), c.fotoUrl, c.nombre, c.bio); }
+          fila: function (c) { return filaDirectorio(F.urlDeFicha('creador', c.id, idioma, c.slug), c.fotoUrl, c.nombre, c.bio); }
         },
         medios: {
           nombre: t.medios, cosas: medios, general: t.medios,
           como: { textos: F.BUSCAR_EN.medio, clase: function (m) { return m.clase; }, lleva: F.etiquetaLlevaMedio },
-          fila: function (m) { return filaDirectorio(F.urlDeFicha('medio', m.id, idioma), m.logoUrl, m.nombre, m.descripcion); }
+          fila: function (m) { return filaDirectorio(F.urlDeFicha('medio', m.id, idioma, m.slug), m.logoUrl, m.nombre, m.descripcion); }
         }
       };
 
@@ -1017,22 +1017,65 @@
     return mapa;
   }
 
-  /** La ficha y el directorio a la vez: del directorio salen los nombres. Si falla, la ficha sale igual. */
+  /**
+   * La ficha y el directorio a la vez: del directorio salen los nombres. Si
+   * falla, la ficha sale igual.
+   *
+   * A quién se muestra: en /creador/juan-perez el servidor deja el id en el
+   * main (data-id) y, mientras llega la ficha, un resumen que se queda a la
+   * vista. En /creador/?id=… viene en la dirección. Si la página llegó por
+   * la dirección propia sin data-id (no la armó el servidor), se busca en el
+   * directorio.
+   */
+  var resumenVisto = false;
+
   function pedirFicha(tipo, ruta, pintar) {
-    var id = parametro('id');
-    if (!id || !/^[0-9a-f-]{36}$/i.test(id)) { noEsta(tipo); return; }
-    cargando();
-    Promise.all([
-      V.pedir(ruta + '/' + encodeURIComponent(id)),
-      V.pedir('directorio').catch(function () { return { creadores: [], medios: [] }; })
-    ]).then(function (r) {
-      vaciar(zona);
-      listo();
-      pintar(r[0], { creadores: porId(r[1].creadores), medios: porId(r[1].medios) });
-    }, function (error) {
-      if (error.tipo === 'no-existe') noEsta(tipo);
+    var id = principal.getAttribute('data-id') || parametro('id');
+    if (id && !/^[0-9a-f-]{36}$/i.test(id)) id = null;
+    var slug = tipo === 'canal' ? null : F.slugDeRuta(location.pathname, tipo);
+    if (!id && !slug) { noEsta(tipo); return; }
+
+    // El resumen del servidor solo la primera vez: al reintentar, «Cargando».
+    if (id && !resumenVisto && principal.hasAttribute('data-id') && zona.firstChild) zona.setAttribute('aria-busy', 'true');
+    else cargando();
+    resumenVisto = true;
+
+    var directorio = V.pedir('directorio');
+    var cual = id ? Promise.resolve(id) : directorio.then(function (dir) {
+      var lista = (tipo === 'medio' ? dir.medios : dir.creadores) || [];
+      var hallado = lista.filter(function (x) { return x.slug === slug; })[0];
+      return hallado ? hallado.id : null;
+    });
+
+    cual.then(function (quien) {
+      if (!quien) { noEsta(tipo); return null; }
+      return Promise.all([
+        V.pedir(ruta + '/' + encodeURIComponent(quien)),
+        directorio.catch(function () { return { creadores: [], medios: [] }; })
+      ]).then(function (r) {
+        vaciar(zona);
+        listo();
+        pintar(r[0], { creadores: porId(r[1].creadores), medios: porId(r[1].medios) });
+        direccionPropia(tipo, r[0]);
+      });
+    }).then(null, function (error) {
+      if (error && error.tipo === 'no-existe') noEsta(tipo);
       else problema(error, function () { pedirFicha(tipo, ruta, pintar); });
     });
+  }
+
+  /**
+   * Quien llegó por /creador/?id=… ve en la barra la dirección propia, que
+   * es la que conviene copiar y compartir. El enlace al otro idioma, igual.
+   */
+  function direccionPropia(tipo, ficha) {
+    var x = tipo === 'creador' ? ficha.creador : tipo === 'medio' ? ficha.medio : null;
+    var aqui = x && x.slug ? F.urlDeFicha(tipo, x.id, idioma, x.slug) : null;
+    if (!aqui || aqui.indexOf('?') >= 0) return;
+    var otro = document.querySelector('a.idioma');
+    if (otro) otro.setAttribute('href', F.urlDeFicha(tipo, x.id, EN ? 'es' : 'en', x.slug));
+    if (F.slugDeRuta(location.pathname, tipo) || !window.history || !history.replaceState) return;
+    try { history.replaceState(null, '', aqui + location.hash); } catch (e) {}
   }
 
   function fichaCreador(ficha, dir) {
@@ -1055,25 +1098,25 @@
     }
 
     if (!canales.length) zona.appendChild(h('p', { class: 'explicacion', texto: t.sinEnlaces }));
-    if (principalCanal) zona.appendChild(apartado(t.canalPrincipal, bloqueCanal(principalCanal, duenoDe(principalCanal), true)));
+    if (principalCanal) agregar(zona, apartado(t.canalPrincipal, bloqueCanal(principalCanal, duenoDe(principalCanal), true)));
     else if (redes.length) zona.appendChild(h('p', { class: 'explicacion', texto: t.sinCanalYT }));
 
-    if ((ficha.videos || []).length) zona.appendChild(apartado(t.ultimosVideos, filasDeVideos(ficha.videos, c.nombre)));
+    if ((ficha.videos || []).length) agregar(zona, apartado(t.ultimosVideos, filasDeVideos(ficha.videos, c.nombre)));
 
     if (otros.length) {
-      zona.appendChild(apartado(otros.length === 1 ? t.otroCanal : t.otrosCanales,
+      agregar(zona, apartado(otros.length === 1 ? t.otroCanal : t.otrosCanales,
         h('div', { class: 'canales' }, otros.map(function (k) { return bloqueCanal(k, duenoDe(k), true); }))));
     }
     if (redes.length) {
-      zona.appendChild(apartado(t.redes, h('div', { class: 'canales' }, redes.map(function (k) { return bloqueCanal(k, null, false); }))));
+      agregar(zona, apartado(t.redes, h('div', { class: 'canales' }, redes.map(function (k) { return bloqueCanal(k, null, false); }))));
     }
 
     // Sus medios: donde figura y los dueños de alguno de sus canales.
     var ids = (c.medios || []).slice();
     canales.forEach(function (k) { if (k.medioId && ids.indexOf(k.medioId) < 0) ids.push(k.medioId); });
     var medios = ids.map(function (id) { return dir.medios[id]; }).filter(Boolean);
-    zona.appendChild(apartado(medios.length === 1 ? t.suMedio : t.susMedios, enlaces(medios.map(function (m) {
-      return filaDirectorio(F.urlDeFicha('medio', m.id, idioma), m.logoUrl, m.nombre, null);
+    agregar(zona, apartado(medios.length === 1 ? t.suMedio : t.susMedios, enlaces(medios.map(function (m) {
+      return filaDirectorio(F.urlDeFicha('medio', m.id, idioma, m.slug), m.logoUrl, m.nombre, null);
     }))));
   }
 
@@ -1082,7 +1125,7 @@
     ponerTitulo(m.nombre);
     zona.appendChild(cabecera(m.logoUrl, m.nombre, m.descripcion));
 
-    if ((ficha.videos || []).length) zona.appendChild(apartado(t.ultimosVideos, filasDeVideos(ficha.videos, m.nombre)));
+    if ((ficha.videos || []).length) agregar(zona, apartado(t.ultimosVideos, filasDeVideos(ficha.videos, m.nombre)));
 
     // Sus creadores: los que figuran en el medio, los dueños de sus canales y
     // quienes salen en ellos.
@@ -1093,12 +1136,12 @@
       });
     });
     var creadores = ids.map(function (id) { return dir.creadores[id]; }).filter(Boolean);
-    zona.appendChild(apartado(t.susCreadores, enlaces(creadores.map(function (c) {
-      return filaDirectorio(F.urlDeFicha('creador', c.id, idioma), c.fotoUrl, c.nombre, null);
+    agregar(zona, apartado(t.susCreadores, enlaces(creadores.map(function (c) {
+      return filaDirectorio(F.urlDeFicha('creador', c.id, idioma, c.slug), c.fotoUrl, c.nombre, null);
     }))));
 
     var canales = m.canales || [];
-    zona.appendChild(apartado(t.susCanales, canales.length
+    agregar(zona, apartado(t.susCanales, canales.length
       ? h('div', { class: 'canales' }, canales.map(function (k) {
         var dueno = k.creadorId ? dir.creadores[k.creadorId] : null;
         var conQuien = (k.conCreadores || []).map(function (id) { return dir.creadores[id]; }).filter(Boolean)
@@ -1116,7 +1159,8 @@
 
     var dueno = k && k.creadorId ? dir.creadores[k.creadorId] : null;
     var medio = k && k.medioId ? dir.medios[k.medioId] : null;
-    var href = dueno ? F.urlDeFicha('creador', dueno.id, idioma) : medio ? F.urlDeFicha('medio', medio.id, idioma) : null;
+    var href = dueno ? F.urlDeFicha('creador', dueno.id, idioma, dueno.slug)
+      : medio ? F.urlDeFicha('medio', medio.id, idioma, medio.slug) : null;
     var quien = dueno ? dueno.nombre : medio ? medio.nombre : ficha.dueno;
     zona.appendChild(h('div', { class: 'ficha-cabecera' },
       avatar(dueno ? dueno.fotoUrl : medio ? medio.logoUrl : null, quien || nombre, 'grande'),
@@ -1127,11 +1171,11 @@
     // Arriba, los dos botones de YouTube; la ficha ya es la del canal.
     if (k) zona.appendChild(h('div', { class: 'bloque' }, bloqueCanal(k, null, 'propia')));
 
-    if ((ficha.videos || []).length) zona.appendChild(apartado(t.ultimosVideos, filasDeVideos(ficha.videos, quien)));
+    if ((ficha.videos || []).length) agregar(zona, apartado(t.ultimosVideos, filasDeVideos(ficha.videos, quien)));
 
     var conQuien = ((k && k.conCreadores) || []).map(function (id) { return dir.creadores[id]; }).filter(Boolean);
-    zona.appendChild(apartado(t.conCreadores, enlaces(conQuien.map(function (c) {
-      return filaDirectorio(F.urlDeFicha('creador', c.id, idioma), c.fotoUrl, c.nombre, null);
+    agregar(zona, apartado(t.conCreadores, enlaces(conQuien.map(function (c) {
+      return filaDirectorio(F.urlDeFicha('creador', c.id, idioma, c.slug), c.fotoUrl, c.nombre, null);
     }))));
   }
 

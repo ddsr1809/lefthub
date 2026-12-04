@@ -46,6 +46,8 @@ public final class PublicoDtos {
     /** Un creador visible, con sus canales y después los de otros en los que aparece. */
     public record Creador(
             UUID id,
+            /** Su nombre en la dirección del sitio: /creador/{slug}. Ver Direcciones. */
+            String slug,
             String nombre,
             String categoria,
             String bio,
@@ -59,6 +61,8 @@ public final class PublicoDtos {
     /** Un medio (productora) visible, con sus canales: los propios y los de sus creadores. */
     public record Medio(
             UUID id,
+            /** Su nombre en la dirección del sitio: /medio/{slug}. */
+            String slug,
             String nombre,
             String descripcion,
             String logoUrl,
@@ -101,10 +105,14 @@ public final class PublicoDtos {
             /** Cuánto dura, en segundos; null en un directo o si no se sabe. */
             Integer duracionSegundos,
             UUID creadorId,
+            /** La dirección de la ficha del creador; null si no tiene. */
+            String creadorSlug,
             /** El creador o, en el canal propio de un medio, el medio. */
             String creadorNombre,
             UUID canalId,
             UUID medioId,
+            /** La dirección de la ficha del medio; null si no tiene. */
+            String medioSlug,
             String medioNombre,
             /** La clase de su canal: con esto se agrupa «En vivo». */
             String clase

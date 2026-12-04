@@ -107,9 +107,30 @@ prueba('firma y fichas', () => {
   assert.strictEqual(F.urlDeFicha('creador', 'a b', 'es'), '/creador/?id=a%20b');
   assert.strictEqual(F.urlDeFicha('medio', 'm1', 'en'), '/en/outlet/?id=m1');
   assert.strictEqual(F.urlDeFicha('canal', null, 'es'), null);
+  // Con dirección propia (hito 5): la de creadores y medios; los canales no.
+  assert.strictEqual(F.urlDeFicha('creador', 'c1', 'es', 'juan-perez'), '/creador/juan-perez');
+  assert.strictEqual(F.urlDeFicha('creador', 'c1', 'en', 'juan-perez'), '/en/creator/juan-perez');
+  assert.strictEqual(F.urlDeFicha('medio', 'm1', 'en', 'canal-once'), '/en/outlet/canal-once');
+  assert.strictEqual(F.urlDeFicha('medio', null, 'es', 'canal-once'), '/medio/canal-once');
+  assert.strictEqual(F.urlDeFicha('canal', 'k1', 'es', 'algo'), '/canal/?id=k1');
+  // Una dirección rara no se usa: vuelve la de ?id=.
+  assert.strictEqual(F.urlDeFicha('creador', 'c1', 'es', '../admin'), '/creador/?id=c1');
+  assert.strictEqual(F.urlDeFicha('creador', 'c1', 'es', 'Juan'), '/creador/?id=c1');
+  assert.strictEqual(F.urlDeFicha('creador', 'c1', 'es', ''), '/creador/?id=c1');
   assert.strictEqual(F.accionDe('youtube', 'es'), 'Ver videos largos');
   assert.strictEqual(F.accionDe('rara', 'en'), 'Open their page');
   assert.strictEqual(F.nombreDePlataforma('instagram', 'es'), 'Instagram');
+});
+
+prueba('la dirección propia de la ruta', () => {
+  assert.strictEqual(F.slugDeRuta('/creador/juan-perez', 'creador'), 'juan-perez');
+  assert.strictEqual(F.slugDeRuta('/creador/juan-perez/', 'creador'), 'juan-perez');
+  assert.strictEqual(F.slugDeRuta('/en/creator/juan-perez', 'creador'), 'juan-perez');
+  assert.strictEqual(F.slugDeRuta('/en/outlet/canal-once', 'medio'), 'canal-once');
+  assert.strictEqual(F.slugDeRuta('/creador/', 'creador'), null, 'la de ?id=');
+  assert.strictEqual(F.slugDeRuta('/creador/index.html', 'creador'), null);
+  assert.strictEqual(F.slugDeRuta('/medio/canal-once', 'creador'), null, 'otro tipo');
+  assert.strictEqual(F.slugDeRuta('/creador/a/b', 'creador'), null);
 });
 
 // --- Grupos ------------------------------------------------------------------

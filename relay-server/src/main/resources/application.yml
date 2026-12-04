@@ -148,6 +148,15 @@ relay:
     # El sitio vocesdeizquierda.com, que lee la API pública (/api/publico).
     publico: ${CORS_ORIGENES_PUBLICO:http://localhost:5000,http://localhost:5173}
 
+  sitio:
+    # La dirección del sitio, sin barra al final. Con ella se escriben
+    # canonical, og:url y el mapa del sitio. En testing, la de testweb.
+    url: ${SITIO_URL:https://vocesdeizquierda.com}
+    # La carpeta web/ del clon del sitio, montada en el contenedor: de ahí
+    # salen las páginas de las fichas (/creador/<nombre>). Vacía = una página
+    # mínima con la vista previa que manda a la ficha de siempre.
+    carpeta: ${SITIO_CARPETA:}
+
   servidor:
     # El commit del que salió la imagen. Lo pone el pipeline al construirla y
     # se consulta en GET /api/servidor, junto con la versión.

@@ -171,11 +171,14 @@ public final class VersionDeApp {
 
     /**
      * Si el modo mantenimiento corta esta petición: las de las apps y todas
-     * las de la API pública del sitio, digan lo que digan sus cabeceras.
+     * las de la API pública del sitio, digan lo que digan sus cabeceras,
+     * menos las páginas que arma el servidor (fichas y mapa del sitio).
      * Nunca la consulta previa de CORS, que el navegador hace sin ellas.
      */
     public static boolean alcanzaElMantenimiento(String metodo, String ruta, String plataforma) {
         if ("OPTIONS".equalsIgnoreCase(metodo)) return false;
+        // Las páginas del sitio (fichas, mapa) salen igual; avisa contenido.js.
+        if (SitioPublico.esPagina(ruta)) return false;
         return SitioPublico.es(ruta) || deUnaApp(metodo, ruta, plataforma);
     }
 

@@ -32,9 +32,10 @@ import static org.junit.jupiter.api.Assertions.*;
  *
  * Recorre todos los controladores del servidor por reflexión, sin levantar
  * Spring ni la base, y comprueba que las únicas rutas bajo /api/publico son
- * las de SitioController, que ahí solo hay GET, que ninguna otra ruta cae
- * en lo público, y que lo que se devuelve son solo los records de
- * PublicoDtos, sin campos de datos personales.
+ * las de SitioController y PaginasDelSitio, que ahí solo hay GET, que
+ * ninguna otra ruta cae en lo público, y que lo que se devuelve son solo los
+ * records de PublicoDtos (o, en las páginas, texto), sin campos de datos
+ * personales.
  */
 class SitioPublicoTest {
 
@@ -46,6 +47,8 @@ class SitioPublicoTest {
     }
 
     private static final AntPathMatcher PATRONES = new AntPathMatcher();
+    /** Los únicos controladores con rutas públicas. */
+    private static final Set<Class<?>> DEL_SITIO = Set.of(SitioController.class, PaginasDelSitio.class);
     private static List<Ruta> rutas;
 
     @BeforeAll
@@ -96,19 +99,34 @@ class SitioPublicoTest {
     }
 
     @Test
-    @DisplayName("Solo SitioController tiene rutas bajo /api/publico")
+    @DisplayName("Las páginas del sitio son públicas, pero no cualquier ruta pública es página")
+    void paginas() {
+        assertTrue(SitioPublico.esPagina("/api/publico/pagina/creador/ana"));
+        assertTrue(SitioPublico.esPagina("/api/publico/pagina/medio/canal-once"));
+        assertTrue(SitioPublico.esPagina("/api/publico/sitemap.xml"));
+        assertTrue(SitioPublico.es("/api/publico/pagina/creador/ana"), "también son públicas");
+
+        assertFalse(SitioPublico.esPagina("/api/publico/directorio"));
+        assertFalse(SitioPublico.esPagina("/api/publico/paginas"));
+        assertFalse(SitioPublico.esPagina("/api/publico/sitemap.xml.gz"));
+        assertFalse(SitioPublico.esPagina("/api/admin/pagina/x"));
+        assertFalse(SitioPublico.esPagina(null));
+    }
+
+    @Test
+    @DisplayName("Solo SitioController y PaginasDelSitio tienen rutas bajo /api/publico")
     void soloElSitio() {
         List<Ruta> intrusas = rutas.stream()
-                .filter(r -> publica(r.ruta()) && r.controlador() != SitioController.class)
+                .filter(r -> publica(r.ruta()) && !DEL_SITIO.contains(r.controlador()))
                 .toList();
         assertEquals(List.of(), intrusas, "rutas que quedarían abiertas sin sesión");
     }
 
     @Test
-    @DisplayName("Todas las rutas de SitioController son públicas y solo de lectura")
+    @DisplayName("Todas las rutas del sitio son públicas y solo de lectura")
     void sitioSoloLee() {
-        List<Ruta> delSitio = rutas.stream().filter(r -> r.controlador() == SitioController.class).toList();
-        assertFalse(delSitio.isEmpty());
+        List<Ruta> delSitio = rutas.stream().filter(r -> DEL_SITIO.contains(r.controlador())).toList();
+        assertTrue(delSitio.stream().anyMatch(r -> r.controlador() == PaginasDelSitio.class));
 
         for (Ruta r : delSitio) {
             assertTrue(publica(r.ruta()), "fuera de /api/publico: " + r);
@@ -127,7 +145,7 @@ class SitioPublicoTest {
         }
         // Y todas las que hay hoy en el servidor, fuera del sitio.
         rutas.stream()
-                .filter(r -> r.controlador() != SitioController.class)
+                .filter(r -> !DEL_SITIO.contains(r.controlador()))
                 .forEach(r -> assertFalse(publica(r.ruta()), "abierta sin sesión: " + r));
     }
 
@@ -177,6 +195,28 @@ class SitioPublicoTest {
                     ? lista.getActualTypeArguments()[0] : cuerpo;
             assertTrue(dentro instanceof Class<?> c && c.isRecord() && c.getEnclosingClass() == PublicoDtos.class,
                     "devuelve algo que no es de PublicoDtos: " + r);
+        }
+    }
+
+    @Test
+    @DisplayName("PaginasDelSitio solo devuelve texto (HTML o XML) y no expone otros datos")
+    void paginasDevuelvenTexto() {
+        List<Ruta> paginas = rutas.stream().filter(r -> r.controlador() == PaginasDelSitio.class).toList();
+        assertEquals(3, paginas.size(), "las fichas de creador y medio, y el mapa del sitio");
+        for (Ruta r : paginas) {
+            Type tipo = r.metodo().getGenericReturnType();
+            assertInstanceOf(ParameterizedType.class, tipo, r.toString());
+            ParameterizedType respuesta = (ParameterizedType) tipo;
+            assertEquals(ResponseEntity.class, respuesta.getRawType(), r.toString());
+            assertEquals(String.class, respuesta.getActualTypeArguments()[0], r.toString());
+            assertTrue(SitioPublico.esPagina(r.ruta().replace("{slug}", "x")), "no es una página: " + r);
+        }
+        // Lo que lee para armarlas es el directorio público, nada más.
+        for (var campo : PaginasDelSitio.class.getDeclaredFields()) {
+            Class<?> t = campo.getType();
+            assertTrue(t == SitioService.class || t == PlantillasDelSitio.class || t == CacheDelSitio.class
+                            || t == String.class || java.lang.reflect.Modifier.isStatic(campo.getModifiers()),
+                    "PaginasDelSitio lee algo más: " + campo);
         }
     }
 
