@@ -1,8 +1,11 @@
 // El contenido de la app en el sitio (hito 3): Novedades, En vivo, Lo más
-// visto, el Directorio y las fichas de creador, medio y canal.
+// visto, el Directorio y las fichas de creador, medio y canal. Y la parte de
+// dashboard (hito 4): las tarjetas del Inicio, y los filtros por tipo de
+// cuenta y por tema, con la búsqueda.
 //
 // Cada página dice qué es con data-seccion en su <main> y deja un lugar
-// vacío, data-contenido, que esto llena con lo que manda /api/publico. Las
+// vacío, data-contenido, que esto llena con lo que manda /api/publico. El
+// Inicio deja uno por tarjeta (data-panel). Las
 // frases y las cifras salen de formatos.js; los pedidos y los problemas, de
 // sitio.js (Voces.pedir y Voces.mostrarProblema).
 //
@@ -16,8 +19,9 @@
   if (!V || !F) return;
 
   var principal = document.querySelector('[data-seccion]');
-  var zona = principal && principal.querySelector('[data-contenido]');
-  if (!zona) return;
+  if (!principal) return;
+  // El Inicio no tiene un solo lugar sino sus tarjetas (data-panel).
+  var zona = principal.querySelector('[data-contenido]');
 
   var idioma = V.idioma;
   var EN = idioma === 'en';
@@ -90,7 +94,27 @@
       canalDePrefijo: 'Canal de ',
       dePrefijo: 'De ',
       conPrefijo: 'Con ',
-      enVivoCorto: 'En vivo'
+      enVivoCorto: 'En vivo',
+      // Filtros y búsqueda
+      buscarVideos: 'Busca por título, creador o medio',
+      buscarDirectorio: 'Busca un canal, creador o medio',
+      buscar: 'Buscar',
+      borrar: 'Borrar',
+      tipoDeCuenta: 'Tipo de cuenta',
+      temas: 'Temas',
+      todos: 'Todos',
+      resultado: 'Encontramos {n} de {total}.',
+      nadaConFiltros: 'No encontramos nada con esos filtros',
+      nadaConFiltrosTexto: 'Prueba con otra palabra o quita los filtros.',
+      quitarFiltros: 'Quitar los filtros',
+      verEnLista: 'Ver {n} en {lista}',
+      mostrarMas: 'Mostrar más videos',
+      // Tarjetas del Inicio
+      masEnVivo: 'Y {n} más en vivo.',
+      unoMasEnVivo: 'Y 1 más en vivo.',
+      nadieEnVivoPanel: 'Nadie está en vivo ahora. Esta tarjeta se revisa sola cada minuto.',
+      sinNovedadesPanel: 'Todavía no hay videos nuevos.',
+      nadaSemanaPanel: 'Nada esta semana todavía.'
     },
     en: {
       cargando: 'Loading…',
@@ -158,7 +182,25 @@
       canalDePrefijo: 'A channel by ',
       dePrefijo: 'From ',
       conPrefijo: 'With ',
-      enVivoCorto: 'Live'
+      enVivoCorto: 'Live',
+      buscarVideos: 'Search by title, creator or outlet',
+      buscarDirectorio: 'Search for a channel, creator or outlet',
+      buscar: 'Search',
+      borrar: 'Clear',
+      tipoDeCuenta: 'Type of account',
+      temas: 'Topics',
+      todos: 'All',
+      resultado: 'Showing {n} of {total}.',
+      nadaConFiltros: 'Nothing matches those filters',
+      nadaConFiltrosTexto: 'Try another word or remove the filters.',
+      quitarFiltros: 'Remove the filters',
+      verEnLista: 'See {n} in {lista}',
+      mostrarMas: 'Show more videos',
+      masEnVivo: 'And {n} more live.',
+      unoMasEnVivo: 'And 1 more live.',
+      nadieEnVivoPanel: 'Nobody is live right now. This card checks again on its own every minute.',
+      sinNovedadesPanel: 'No new videos yet.',
+      nadaSemanaPanel: 'Nothing this week yet.'
     }
   };
   var t = TEXTOS[EN ? 'en' : 'es'];
@@ -263,7 +305,7 @@
   function pestanas(etiqueta, opciones, elegida, alElegir, parametro) {
     var grupo = h('div', { class: 'pestanas', role: 'group', 'aria-label': etiqueta });
     opciones.forEach(function (op) {
-      var b = h('button', { type: 'button', class: 'pestana', 'aria-pressed': String(op.clave === elegida), texto: op.nombre });
+      var b = h('button', { type: 'button', class: 'pestana', 'data-clave': op.clave, 'aria-pressed': String(op.clave === elegida), texto: op.nombre });
       b.addEventListener('click', function () {
         if (b.getAttribute('aria-pressed') === 'true') return;
         var botones = grupo.querySelectorAll('.pestana');
@@ -291,6 +333,184 @@
       var idi = document.querySelector('a.idioma');
       if (idi) idi.setAttribute('href', idi.getAttribute('href').split('?')[0] + (q ? '?' + q : ''));
     } catch (e) {}
+  }
+
+  // --- Filtros y búsqueda (hito 4) ------------------------------------------
+  // Filtran lo que ya llegó, sin volver a preguntar al servidor. El
+  // directorio es cerrado: se busca entre lo que eligió el equipo, nunca en
+  // todo YouTube. Las reglas están en formatos.js (filtrar, coincide).
+
+  var COMO_VIDEO = {
+    textos: F.BUSCAR_EN.video,
+    clase: function (v) { return v.clase; },
+    lleva: F.etiquetaLlevaVideo
+  };
+
+  var buscadores = 0;
+
+  /** El nombre de un tipo de cuenta en los botones: «General», «Televisión pública»… */
+  function nombreDeClase(clase) {
+    return F.tituloDeClase(clase, t.general, idioma);
+  }
+
+  /**
+   * La barra de filtros: el buscador, el tipo de cuenta y los temas (las
+   * etiquetas que el equipo enciende en el panel). Lo elegido queda en la
+   * dirección (?q=, ?tipo=, ?etiqueta=), para volver atrás o compartir.
+   *
+   * Cada cambio llama a alCambiar. Quien la usa vuelve a pintar solo su
+   * lista, no la barra: así el buscador no pierde el foco mientras se
+   * escribe.
+   */
+  function barraDeFiltros(textoBuscar, alCambiar) {
+    var tipoPedido = parametro('tipo');
+    var estado = {
+      busqueda: parametro('q') || '',
+      tipo: F.CLASES.indexOf(tipoPedido) >= 0 ? tipoPedido : null,
+      etiqueta: parametro('etiqueta') || null
+    };
+    var clases = [];
+    var etiquetas = [];
+
+    var id = 'buscar-' + (++buscadores);
+    var entrada = h('input', {
+      type: 'search', id: id, class: 'buscar-entrada', name: 'q',
+      autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'search'
+    });
+    entrada.value = estado.busqueda;
+    var borrar = h('button', { type: 'button', class: 'buscar-borrar', texto: t.borrar, hidden: !estado.busqueda });
+    // Filtra mientras se escribe; el botón está para quien espera tener que
+    // pulsar algo.
+    var formulario = h('form', { class: 'buscador', role: 'search' },
+      h('label', { for: id, texto: textoBuscar }),
+      h('div', { class: 'buscador-fila' }, entrada,
+        h('button', { type: 'submit', class: 'boton', texto: t.buscar }), borrar));
+    var filaTipo = h('div', { class: 'filtro', hidden: true });
+    var filaTema = h('div', { class: 'filtro', hidden: true });
+    // Dice cuántos quedan; el lector de pantalla lo anuncia sin mover el foco.
+    var cuenta = h('p', { class: 'resultado', role: 'status' });
+    var caja = h('div', { class: 'filtros' }, formulario, filaTipo, filaTema, cuenta);
+
+    // Se busca al dejar de escribir un momento, no en cada letra.
+    var espera = null;
+    function buscar() {
+      clearTimeout(espera);
+      var valor = entrada.value;
+      if (valor === estado.busqueda) return;
+      estado.busqueda = valor;
+      borrar.hidden = !valor;
+      recordar('q', valor.trim() || null);
+      alCambiar();
+    }
+    entrada.addEventListener('input', function () {
+      clearTimeout(espera);
+      espera = setTimeout(buscar, 250);
+    });
+    formulario.addEventListener('submit', function (e) {
+      e.preventDefault();
+      buscar();
+    });
+    borrar.addEventListener('click', function () {
+      entrada.value = '';
+      buscar();
+      entrada.focus();
+    });
+
+    function etiquetaElegida() {
+      return etiquetas.filter(function (e) { return e.id === estado.etiqueta; })[0] || null;
+    }
+
+    /** Una fila de botones con su título visible. Con una sola opción no sale: no filtraría nada. */
+    function fila(contenedor, titulo, opciones, elegida, nombreParametro, alElegir) {
+      vaciar(contenedor);
+      contenedor.hidden = opciones.length < 2;
+      if (contenedor.hidden) return;
+      contenedor.appendChild(h('p', { class: 'filtro-titulo', texto: titulo }));
+      contenedor.appendChild(pestanas(titulo, opciones, elegida, alElegir, nombreParametro));
+    }
+
+    function pintarFilas() {
+      fila(filaTipo, t.tipoDeCuenta,
+        clases.length > 1 ? [{ clave: 'todos', nombre: t.todos }].concat(clases.map(function (c) {
+          return { clave: c, nombre: nombreDeClase(c) };
+        })) : [],
+        estado.tipo || 'todos', 'tipo',
+        function (c) { estado.tipo = c === 'todos' ? null : c; alCambiar(); });
+      fila(filaTema, t.temas,
+        etiquetas.length ? [{ clave: 'todos', nombre: t.todos }].concat(etiquetas.map(function (e) {
+          return { clave: e.id, nombre: e.nombre };
+        })) : [],
+        estado.etiqueta || 'todos', 'etiqueta',
+        function (k) { estado.etiqueta = k === 'todos' ? null : k; alCambiar(); });
+    }
+
+    /**
+     * Qué tipos de cuenta y qué temas se ofrecen: solo los que llevan a algo
+     * de la lista que se ve, como en la app. Si lo elegido ya no está, se
+     * vuelve a «Todos».
+     */
+    function ofrecer(clasesDeLista, etiquetasDeLista) {
+      clases = clasesDeLista || [];
+      etiquetas = etiquetasDeLista || [];
+      if (estado.tipo && clases.indexOf(estado.tipo) < 0) { estado.tipo = null; recordar('tipo', null); }
+      if (estado.etiqueta && !etiquetaElegida()) { estado.etiqueta = null; recordar('etiqueta', null); }
+      pintarFilas();
+    }
+
+    function activo() {
+      return !!(estado.busqueda.trim() || estado.tipo || etiquetaElegida());
+    }
+
+    return {
+      elemento: caja,
+      estado: estado,
+      ofrecer: ofrecer,
+      activo: activo,
+      filtro: function () {
+        return { busqueda: estado.busqueda, tipo: estado.tipo, etiqueta: etiquetaElegida() };
+      },
+      /** «Encontramos 5 de 40.» Solo con algún filtro puesto. */
+      contar: function (n, total) {
+        cuenta.textContent = activo() ? con(t.resultado, { n: V.numero.format(n), total: V.numero.format(total) }) : '';
+      },
+      /** Todo a «Todos» y el buscador vacío; el foco vuelve al buscador. */
+      limpiar: function () {
+        clearTimeout(espera);
+        entrada.value = '';
+        borrar.hidden = true;
+        estado.busqueda = '';
+        estado.tipo = null;
+        estado.etiqueta = null;
+        recordar('q', null);
+        recordar('tipo', null);
+        recordar('etiqueta', null);
+        pintarFilas();
+        alCambiar();
+        entrada.focus();
+      }
+    };
+  }
+
+  /**
+   * Nada pasó los filtros: dilo con una frase y ofrece quitarlos. `otras`:
+   * botones a otras listas donde sí hay algo («Ver 3 en Medios»).
+   */
+  function sinResultados(barra, otras) {
+    var quitar = h('button', { type: 'button', class: 'boton', texto: t.quitarFiltros });
+    quitar.addEventListener('click', function () { barra.limpiar(); });
+    return vacio(t.nadaConFiltros, t.nadaConFiltrosTexto,
+      h('div', { class: 'vacio-acciones' }, otras || null, quitar));
+  }
+
+  /** «Mostrar más videos»: el foco pasa al primer video nuevo. */
+  function botonMostrarMas(lista, antes, alPulsar) {
+    var boton = h('button', { type: 'button', class: 'boton secundario', texto: t.mostrarMas });
+    boton.addEventListener('click', function () {
+      alPulsar();
+      var botones = lista.querySelectorAll('.tarjeta .boton-grande');
+      if (botones[antes]) botones[antes].focus();
+    });
+    return h('p', { class: 'mostrar-mas' }, boton);
   }
 
   // --- Videos -------------------------------------------------------------
@@ -349,6 +569,11 @@
     return h('div', { class: 'tarjetas' }, lista.map(function (v, i) { return tarjeta(v, conPuesto ? i + 1 : null); }));
   }
 
+  /** Tarjetas de Lo más visto ya filtradas: cada una con su puesto de la lista completa. */
+  function tarjetasConPuesto(pares) {
+    return h('div', { class: 'tarjetas' }, pares.map(function (x) { return tarjeta(x.video, x.puesto); }));
+  }
+
   /**
    * Un video en una fila: miniatura pequeña, título y cuándo salió, para las
    * fichas. Toda la fila es el enlace.
@@ -381,39 +606,68 @@
 
   // --- Novedades ----------------------------------------------------------
 
+  /** Cuántas tarjetas se ven de una vez; «Mostrar más» agrega otras tantas. */
+  var DE_UNA_VEZ = 30;
+
   function novedades() {
     cargando();
     Promise.all([
-      V.pedir('novedades'),
+      // Las 60 más recientes, para que los filtros tengan de dónde escoger.
+      V.pedir('novedades?limite=60'),
       // Si los cortos fallan, Novedades se ve igual, sin su botón.
-      V.pedir('cortos').catch(function () { return []; })
+      V.pedir('cortos?limite=60').catch(function () { return []; }),
+      // Del directorio salen los temas; si falla, no hay fila de temas.
+      V.pedir('directorio').catch(function () { return {}; })
     ]).then(function (r) {
-      var videos = r[0] || [];
+      var videos = (r[0] || []).filter(function (v) { return v.tipo !== 'short'; });
       var cortos = (r[1] || []).filter(function (v) { return v.tipo === 'short'; });
+      var etiquetas = (r[2] && r[2].etiquetas) || [];
       vaciar(zona);
       listo();
 
+      // Si el equipo apagó los cortos, el botón no sale.
+      var cual = cortos.length && parametro('ver') === 'cortos' ? 'cortos' : 'videos';
+      var cuantos = DE_UNA_VEZ;
       var lista = h('div', { class: 'lista' });
-      function pintar(cual) {
+      var barra = barraDeFiltros(t.buscarVideos, function () { cuantos = DE_UNA_VEZ; pintar(); });
+
+      function actuales() { return cual === 'cortos' ? cortos : videos; }
+
+      function ofrecer() {
+        var l = actuales();
+        barra.ofrecer(F.clasesPresentes(l, COMO_VIDEO.clase), F.etiquetasCon(etiquetas, l, F.etiquetaLlevaVideo));
+      }
+
+      function pintar() {
         vaciar(lista);
-        var cuales = cual === 'cortos' ? cortos : videos.filter(function (v) { return v.tipo !== 'short'; });
-        if (!cuales.length) {
+        var todos = actuales();
+        var quedan = F.filtrar(todos, barra.filtro(), COMO_VIDEO);
+        barra.contar(quedan.length, todos.length);
+        if (!todos.length) {
           lista.appendChild(vacio(cual === 'cortos' ? t.sinCortos : t.sinNovedades, t.sinNovedadesTexto));
-        } else {
-          lista.appendChild(tarjetas(cuales, false));
+          return;
+        }
+        if (!quedan.length) {
+          lista.appendChild(sinResultados(barra));
+          return;
+        }
+        lista.appendChild(tarjetas(quedan.slice(0, cuantos), false));
+        if (quedan.length > cuantos) {
+          var antes = cuantos;
+          lista.appendChild(botonMostrarMas(lista, antes, function () { cuantos += DE_UNA_VEZ; pintar(); }));
         }
       }
 
-      // Si el equipo apagó los cortos, el botón no sale.
-      var elegida = cortos.length && parametro('ver') === 'cortos' ? 'cortos' : 'videos';
       if (cortos.length) {
         zona.appendChild(pestanas(t.cualApartado, [
           { clave: 'videos', nombre: t.videos },
           { clave: 'cortos', nombre: t.cortos }
-        ], elegida, pintar, 'ver'));
+        ], cual, function (c) { cual = c; cuantos = DE_UNA_VEZ; ofrecer(); pintar(); }, 'ver'));
       }
+      zona.appendChild(barra.elemento);
       zona.appendChild(lista);
-      pintar(elegida);
+      ofrecer();
+      pintar();
     }, function (error) { problema(error, novedades); });
   }
 
@@ -495,17 +749,45 @@
 
   // --- Lo más visto -------------------------------------------------------
 
+  var COMO_PUESTO = {
+    textos: function (x) { return F.BUSCAR_EN.video(x.video); },
+    clase: function (x) { return x.video.clase; },
+    lleva: function (e, x) { return F.etiquetaLlevaVideo(e, x.video); }
+  };
+
   function loMasVisto() {
     var periodo = parametro('periodo') === 'semana' ? 'semana' : 'hoy';
+    var pares = [];
+    var etiquetas = [];
     vaciar(zona);
     var lista = h('div', { class: 'lista' });
     var explicacion = h('p', { class: 'explicacion' });
+    var barra = barraDeFiltros(t.buscarVideos, pintar);
     zona.appendChild(pestanas(t.cualPeriodo, [
       { clave: 'hoy', nombre: t.hoy },
       { clave: 'semana', nombre: t.semana }
     ], periodo, function (p) { periodo = p; cargar(); }, 'periodo'));
     zona.appendChild(explicacion);
+    zona.appendChild(barra.elemento);
     zona.appendChild(lista);
+    barra.elemento.hidden = true;
+
+    // Los temas salen del directorio, una sola vez; si falla, no hay fila de temas.
+    var temas = V.pedir('directorio').then(function (d) { return (d && d.etiquetas) || []; }, function () { return []; });
+
+    /** Con filtros, cada video conserva su puesto de la lista completa: «Número 7». */
+    function pintar() {
+      vaciar(lista);
+      var quedan = F.filtrar(pares, barra.filtro(), COMO_PUESTO);
+      barra.contar(quedan.length, pares.length);
+      if (!pares.length) {
+        lista.appendChild(periodo === 'hoy' ? vacio(t.nadaHoy, t.nadaHoyTexto) : vacio(t.nadaSemana, t.nadaSemanaTexto));
+      } else if (!quedan.length) {
+        lista.appendChild(sinResultados(barra));
+      } else {
+        lista.appendChild(tarjetasConPuesto(quedan));
+      }
+    }
 
     function cargar() {
       var pedido = periodo;
@@ -513,17 +795,16 @@
       vaciar(lista);
       lista.appendChild(h('p', { class: 'cargando', texto: t.cargando }));
       zona.setAttribute('aria-busy', 'true');
-      V.pedir('lo-mas-visto?periodo=' + pedido).then(function (videos) {
+      Promise.all([V.pedir('lo-mas-visto?periodo=' + pedido + '&limite=30'), temas]).then(function (r) {
         if (pedido !== periodo) return; // ya eligió el otro
         listo();
-        vaciar(lista);
         // Los cortos nunca van mezclados, como en la app.
-        videos = (videos || []).filter(function (v) { return v.tipo !== 'short'; });
-        if (!videos.length) {
-          lista.appendChild(periodo === 'hoy' ? vacio(t.nadaHoy, t.nadaHoyTexto) : vacio(t.nadaSemana, t.nadaSemanaTexto));
-          return;
-        }
-        lista.appendChild(tarjetas(videos, true));
+        var videos = (r[0] || []).filter(function (v) { return v.tipo !== 'short'; });
+        pares = videos.map(function (v, i) { return { video: v, puesto: i + 1 }; });
+        etiquetas = r[1];
+        barra.elemento.hidden = !pares.length;
+        barra.ofrecer(F.clasesPresentes(pares, COMO_PUESTO.clase), F.etiquetasCon(etiquetas, pares, COMO_PUESTO.lleva));
+        pintar();
       }, function (error) {
         if (pedido !== periodo) return;
         listo();
@@ -566,6 +847,28 @@
       var creadores = d.creadores || [];
       var medios = d.medios || [];
       var canales = F.canalesDelDirectorio(d);
+      var etiquetas = d.etiquetas || [];
+
+      var LISTAS = {
+        canales: {
+          nombre: t.canalesYT, cosas: canales, general: t.canales,
+          como: { textos: F.BUSCAR_EN.canal, clase: function (c) { return c.clase; }, lleva: F.etiquetaLlevaCanal },
+          fila: function (c) {
+            return filaDirectorio(F.urlDeFicha('canal', c.canal.id, idioma), c.fotoUrl, c.nombre,
+              c.dueno && c.dueno !== c.nombre ? con(c.canal.creadorId ? t.canalDe : t.de, { quien: c.dueno }) : null);
+          }
+        },
+        creadores: {
+          nombre: t.creadores, cosas: creadores, general: t.creadores,
+          como: { textos: F.BUSCAR_EN.creador, clase: function (c) { return c.clase; }, lleva: F.etiquetaLlevaCreador },
+          fila: function (c) { return filaDirectorio(F.urlDeFicha('creador', c.id, idioma), c.fotoUrl, c.nombre, c.bio); }
+        },
+        medios: {
+          nombre: t.medios, cosas: medios, general: t.medios,
+          como: { textos: F.BUSCAR_EN.medio, clase: function (m) { return m.clase; }, lleva: F.etiquetaLlevaMedio },
+          fila: function (m) { return filaDirectorio(F.urlDeFicha('medio', m.id, idioma), m.logoUrl, m.nombre, m.descripcion); }
+        }
+      };
 
       // Solo se ofrecen las listas que tienen algo, como en la app.
       var opciones = [];
@@ -573,36 +876,70 @@
       opciones.push({ clave: 'creadores', nombre: t.creadores });
       if (medios.length) opciones.push({ clave: 'medios', nombre: t.medios });
 
-      var pedida = parametro('lista');
-      var elegida = opciones.some(function (o) { return o.clave === pedida; }) ? pedida : opciones[0].clave;
       var lista = h('div', { class: 'lista' });
+      var botonesListas = null;
+      var barra = barraDeFiltros(t.buscarDirectorio, pintar);
 
-      function pintar(cual) {
+      var pedida = parametro('lista');
+      var valida = opciones.some(function (o) { return o.clave === pedida; });
+      var elegida = valida ? pedida : opciones[0].clave;
+      // Llega con una búsqueda (del Inicio) y sin decir la lista: la primera
+      // lista donde hay algo, aunque no sea la de siempre.
+      if (!valida && barra.activo()) {
+        var conAlgo = opciones.filter(function (o) {
+          var L = LISTAS[o.clave];
+          return F.filtrar(L.cosas, { busqueda: barra.estado.busqueda, tipo: barra.estado.tipo }, L.como).length;
+        })[0];
+        if (conAlgo) elegida = conAlgo.clave;
+      }
+
+      function ofrecer() {
+        var L = LISTAS[elegida];
+        barra.ofrecer(F.clasesPresentes(L.cosas, L.como.clase), F.etiquetasCon(etiquetas, L.cosas, L.como.lleva));
+      }
+
+      /** Las otras listas donde sí hay algo con los mismos filtros. */
+      function enOtrasListas() {
+        if (!botonesListas) return null;
+        var filtro = barra.filtro();
+        return opciones.filter(function (o) { return o.clave !== elegida; }).map(function (o) {
+          var L = LISTAS[o.clave];
+          var n = F.filtrar(L.cosas, filtro, L.como).length;
+          if (!n) return null;
+          var b = h('button', { type: 'button', class: 'boton secundario', texto: con(t.verEnLista, { n: V.numero.format(n), lista: L.nombre }) });
+          b.addEventListener('click', function () {
+            var pestana = botonesListas.querySelector('[data-clave="' + o.clave + '"]');
+            if (pestana) { pestana.click(); pestana.focus(); }
+          });
+          return b;
+        }).filter(Boolean);
+      }
+
+      function pintar() {
         vaciar(lista);
-        if (cual === 'canales') {
-          lista.appendChild(enGruposConTitulo(canales, function (c) { return c.clase; }, t.canales, function (c) {
-            return filaDirectorio(F.urlDeFicha('canal', c.canal.id, idioma), c.fotoUrl, c.nombre,
-              c.dueno && c.dueno !== c.nombre ? con(c.canal.creadorId ? t.canalDe : t.de, { quien: c.dueno }) : null);
-          }));
-        } else if (cual === 'medios') {
-          lista.appendChild(enGruposConTitulo(medios, function (m) { return m.clase; }, t.medios, function (m) {
-            return filaDirectorio(F.urlDeFicha('medio', m.id, idioma), m.logoUrl, m.nombre, m.descripcion);
-          }));
-        } else if (!creadores.length) {
+        var L = LISTAS[elegida];
+        var quedan = F.filtrar(L.cosas, barra.filtro(), L.como);
+        barra.contar(quedan.length, L.cosas.length);
+        if (elegida === 'creadores' && !creadores.length) {
           lista.appendChild(vacio(t.sinCreadores, t.sinCreadoresTexto));
+        } else if (!quedan.length) {
+          lista.appendChild(sinResultados(barra, enOtrasListas()));
         } else {
-          lista.appendChild(enGruposConTitulo(creadores, function (c) { return c.clase; }, t.creadores, function (c) {
-            return filaDirectorio(F.urlDeFicha('creador', c.id, idioma), c.fotoUrl, c.nombre, c.bio);
-          }));
+          lista.appendChild(enGruposConTitulo(quedan, L.como.clase, L.general, L.fila));
         }
       }
 
       if (opciones.length > 1) {
         // El primero no se escribe en la dirección: es el de siempre.
-        zona.appendChild(pestanas(t.cualLista, opciones, elegida, pintar, 'lista'));
+        botonesListas = pestanas(t.cualLista, opciones, elegida, function (c) { elegida = c; ofrecer(); pintar(); }, 'lista');
+        zona.appendChild(botonesListas);
+        // Si se eligió una lista que no es la de siempre, que quede en la dirección.
+        if (elegida !== opciones[0].clave) recordar('lista', elegida);
       }
+      zona.appendChild(barra.elemento);
       zona.appendChild(lista);
-      pintar(elegida);
+      ofrecer();
+      pintar();
     }, function (error) { problema(error, directorio); });
   }
 
@@ -798,9 +1135,118 @@
     }))));
   }
 
+  // --- Inicio: las tarjetas del dashboard (hito 4) -------------------------
+  // Quién está en vivo, lo último publicado y lo más visto de la semana. Las
+  // cifras las pinta sitio.js. Cada tarjeta pide lo suyo y, si falla, solo
+  // ella dice que hubo un problema. Piden las mismas direcciones que sus
+  // secciones, así que al abrir la sección el navegador ya las tiene.
+
+  var EN_LA_TARJETA = 5;
+  /** En vivo va en dos columnas: cuatro llenan dos renglones. */
+  var EN_VIVO_EN_LA_TARJETA = 4;
+
+  /**
+   * Un video en una tarjeta del Inicio: miniatura, título y una línea. Toda
+   * la fila abre el video.
+   *
+   * @param linea lo de abajo del título: quién y cuándo, o el puesto y las vistas.
+   */
+  function filaPanel(video, linea, enVivoAhora) {
+    var url = F.urlDeVideo(video);
+    var miniatura = F.urlSegura(video.miniaturaUrl);
+    return h('li', null, h(url ? 'a' : 'div', { class: 'fila-video', href: url },
+      miniatura ? h('img', { src: miniatura, alt: '', loading: 'lazy', decoding: 'async', width: '160', height: '90', referrerpolicy: 'no-referrer' }) : null,
+      h('span', { class: 'fila-texto' },
+        enVivoAhora ? h('span', null, h('span', { class: 'insignia-vivo', texto: t.enVivo })) : null,
+        h('span', { class: 'fila-titulo', texto: video.titulo || '' }),
+        linea ? h('span', { class: 'fila-sub', texto: linea }) : null)));
+  }
+
+  /**
+   * Una tarjeta del Inicio: pide su ruta y pinta lo que devuelve `pintar`.
+   * Devuelve la función para volver a pedir. En silencio (En vivo, cada
+   * minuto) no enseña «Cargando…», y si falla se queda lo que había. Si
+   * `pintar` devuelve null, no cambió nada y no se toca (ni se pierde el foco).
+   */
+  function tarjetaDelInicio(nombre, ruta, pintar) {
+    var caja = principal.querySelector('[data-panel="' + nombre + '"]');
+    var dentro = caja && caja.querySelector('[data-panel-contenido]');
+    if (!dentro) return null;
+    function cargar(enSilencio) {
+      if (!enSilencio) {
+        vaciar(dentro);
+        dentro.setAttribute('aria-busy', 'true');
+        dentro.appendChild(h('p', { class: 'cargando', texto: t.cargando }));
+      }
+      V.pedir(ruta).then(function (datos) {
+        var nuevo = pintar(datos);
+        if (nuevo === null) return;
+        vaciar(dentro);
+        dentro.setAttribute('aria-busy', 'false');
+        dentro.appendChild(nuevo);
+      }, function (error) {
+        if (enSilencio) return;
+        vaciar(dentro);
+        dentro.setAttribute('aria-busy', 'false');
+        var ancla = h('span', { hidden: true });
+        dentro.appendChild(ancla);
+        V.mostrarProblema(ancla, error, function () { cargar(false); });
+      });
+    }
+    cargar(false);
+    return cargar;
+  }
+
+  function quienYCuando(video) {
+    return [F.firma(video), F.tiempoRelativo(video.publicadoEn, idioma)].filter(Boolean).join(' · ');
+  }
+
+  function inicio() {
+    var huellaVivo = null;
+    var revisarVivo = tarjetaDelInicio('en-vivo', 'en-vivo', function (lista) {
+      lista = lista || [];
+      var nueva = huella(lista);
+      if (nueva === huellaVivo) return null;
+      huellaVivo = nueva;
+      if (!lista.length) return h('p', { class: 'panel-vacio', texto: t.nadieEnVivoPanel });
+      var resto = lista.length - EN_VIVO_EN_LA_TARJETA;
+      return h('div', null,
+        h('ul', { class: 'filas-video' }, lista.slice(0, EN_VIVO_EN_LA_TARJETA).map(function (v) {
+          return filaPanel(v, F.firma(v), true);
+        })),
+        resto > 0 ? h('p', { class: 'panel-nota', texto: resto === 1 ? t.unoMasEnVivo : con(t.masEnVivo, { n: resto }) }) : null);
+    });
+
+    tarjetaDelInicio('novedades', 'novedades?limite=60', function (lista) {
+      var videos = (lista || []).filter(function (v) { return v.tipo !== 'short'; }).slice(0, EN_LA_TARJETA);
+      if (!videos.length) return h('p', { class: 'panel-vacio', texto: t.sinNovedadesPanel });
+      return h('ul', { class: 'filas-video' }, videos.map(function (v) { return filaPanel(v, quienYCuando(v)); }));
+    });
+
+    tarjetaDelInicio('lo-mas-visto', 'lo-mas-visto?periodo=semana&limite=30', function (lista) {
+      var videos = (lista || []).filter(function (v) { return v.tipo !== 'short'; }).slice(0, EN_LA_TARJETA);
+      if (!videos.length) return h('p', { class: 'panel-vacio', texto: t.nadaSemanaPanel });
+      return h('ol', { class: 'filas-video' }, videos.map(function (v, i) {
+        return filaPanel(v, [F.puesto(i + 1, v, idioma), F.firma(v)].filter(Boolean).join(' · '));
+      }));
+    });
+
+    // En vivo se revisa cada minuto, como su sección, y solo mientras se ve.
+    if (revisarVivo) {
+      var cuando = Date.now();
+      setInterval(function () {
+        if (!document.hidden) { cuando = Date.now(); revisarVivo(true); }
+      }, CADA_MINUTO);
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden && Date.now() - cuando >= CADA_MINUTO) { cuando = Date.now(); revisarVivo(true); }
+      });
+    }
+  }
+
   // --- Arranque -----------------------------------------------------------
 
   var SECCIONES = {
+    'inicio': inicio,
     'novedades': novedades,
     'en-vivo': function () { enVivo(false); vigilarEnVivo(); },
     'lo-mas-visto': loMasVisto,
@@ -810,6 +1256,8 @@
     'canal': function () { pedirFicha('canal', 'canales', fichaCanal); }
   };
 
-  var arrancar = SECCIONES[principal.getAttribute('data-seccion')];
-  if (arrancar) arrancar();
+  var seccion = principal.getAttribute('data-seccion');
+  var arrancar = SECCIONES[seccion];
+  // Todas menos el Inicio llenan su data-contenido.
+  if (arrancar && (zona || seccion === 'inicio')) arrancar();
 })();
