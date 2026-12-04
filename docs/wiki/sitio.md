@@ -4,17 +4,20 @@
 
 El sitio muestra en la web lo que tiene la app: Novedades, En vivo, Lo más visto y el Directorio. No pide cuenta y no reproduce videos: cada video abre YouTube. Lee la API pública del servidor (`/api/publico/**`, ver [Seguridad](seguridad.md#api-pública-del-sitio)). Son archivos estáticos en `web/`, en HTML y JS sin framework, igual que el panel.
 
-Se construye por hitos según el plan del dashboard. Hito 2 (esqueleto): menú, páginas, ajustes de lectura, idiomas y las cifras del Inicio. Las secciones dicen «se está preparando» hasta el hito 3.
+Se construye por hitos según el plan del dashboard. Hito 2 (esqueleto): menú, páginas, ajustes de lectura, idiomas y las cifras del Inicio. Hito 3 (contenido): las cuatro secciones con datos y las fichas de creador, medio y canal.
 
 ## Páginas
 
 | Español | Inglés | Qué es |
 | --- | --- | --- |
 | `/` | `/en/` | Inicio: cifras (`/api/publico/totales`) y accesos a las secciones |
-| `/novedades/` | `/en/whats-new/` | Lo último publicado (hito 3) |
-| `/en-vivo/` | `/en/live/` | Quién transmite ahora (hito 3) |
-| `/lo-mas-visto/` | `/en/most-viewed/` | Lo más visto de hoy y de la semana (hito 3) |
-| `/directorio/` | `/en/directory/` | Canales, creadores y medios por grupo (hito 3) |
+| `/novedades/` | `/en/whats-new/` | Lo último publicado, con duración y vistas. Botones «Videos» y «Videos cortos» (`?ver=cortos`); el de cortos no sale si el equipo los apagó |
+| `/en-vivo/` | `/en/live/` | Quién transmite ahora, en el orden del servidor: General, Televisión pública y Política y gobierno. Se revisa solo cada minuto |
+| `/lo-mas-visto/` | `/en/most-viewed/` | Lo más visto con su puesto: «Hoy» (24 horas) o «Esta semana» (`?periodo=semana`). Sin cortos |
+| `/directorio/` | `/en/directory/` | Canales de YouTube, Creadores y Medios (`?lista=creadores`, `?lista=medios`), cada lista por grupo. Cada fila lleva a su ficha |
+| `/creador/?id=…` | `/en/creator/?id=…` | Ficha de un creador: canal principal, últimos videos, otros canales, redes y medios |
+| `/medio/?id=…` | `/en/outlet/?id=…` | Ficha de un medio: últimos videos, sus creadores y sus canales |
+| `/canal/?id=…` | `/en/channel/?id=…` | Ficha de un canal de YouTube: de quién es, últimos videos y quién sale en él |
 | `/la-app/` | `/en/the-app/` | La presentación de la app, que antes estaba en `/` |
 | `/privacidad/`, `/condiciones/`, `/contacto/` | `/en/privacy/`, `/en/terms/`, `/en/contact/` | Sin cambio: Google Play enlaza la política de privacidad |
 | `/app-ads.txt` | | Sin cambio, en la raíz: lo lee AdMob |
@@ -25,9 +28,15 @@ Se construye por hitos según el plan del dashboard. Hito 2 (esqueleto): menú, 
 | --- | --- |
 | `sitio.css` | Estilos del dashboard. Colores y contrastes de la app (`ui/Tema.kt`), fondo claro y oscuro |
 | `ajustes.js` | «Letra grande» y «Fondo claro». Va en el `<head>` para que no se vea el cambio; se guarda en el navegador de cada persona. Sin elección, el fondo sigue al del sistema |
-| `sitio.js` | Elige el servidor según el dominio, pide `/api/publico/…` (`Voces.pedir`) y muestra los problemas con un botón para reintentar |
+| `sitio.js` | Elige el servidor según el dominio, pide `/api/publico/…` (`Voces.pedir`) y muestra los problemas con un botón para reintentar. Pinta las cifras del Inicio |
+| `contenido.js` | Llena las secciones y las fichas. Cada página dice cuál es con `data-seccion` en su `<main>` y deja un `data-contenido` vacío |
+| `formatos.js` | Las frases de la app en español e inglés: vistas («1.2 mil vistas»), duración («Dura 13 min»), «hace 2 horas», grupos por tipo de cuenta, los canales del directorio y los enlaces de YouTube. Sin pantalla ni red: `make sitio-test` (o `node web/formatos.test.js`) |
 | `idioma.js` | Manda las páginas en español a su versión en inglés si el navegador no está en español (`data-en` en cada página) |
 | `estilos.css` | Presentación de la app y documentos legales |
+
+**Fichas y botones de YouTube.** Cada canal de YouTube lleva «Ver en YouTube» (su página) y «Suscribirme en YouTube», que abre el canal con `?sub_confirmation=1` para que YouTube pregunte si quiere suscribirse. Las demás redes llevan un solo botón que dice qué hay ahí («Ver fotos y reels»), como en la app. Las fichas tienen `noindex` y no tienen `canonical`: hasta el hito 5 su dirección es `?id=…` y no sirve para buscadores. El cambio de idioma conserva el `?id=`.
+
+**Google Play en cada página.** En la computadora va en el menú. En el teléfono el menú es la barra de abajo, así que cada sección y cada ficha termina con el bloque de la app (`.solo-telefono`).
 
 **Diseño para el público mayor.** Letra base de 19 px y 22 px con «Letra grande». Contraste de 7:1 o más en el texto. Objetivos de 48 px o más. En el teléfono, el menú pasa a una barra fija abajo, con palabras y sin iconos, igual que la app.
 
@@ -59,4 +68,4 @@ RAMA_WEB=testing bash /opt/vocesleft/scripts/vps/instalar-web.sh
 
 Para actualizarlo: `git -C /opt/vocesleft-web-test pull`.
 
-**Cuidado al pasar a `master`.** En cuanto el cambio llega al clon de producción, `/` deja de ser la presentación de la app y pasa a ser el dashboard. No conviene pasarlo antes de que las secciones tengan contenido (hito 3).
+**Cuidado al pasar a `master`.** En cuanto el cambio llega al clon de producción, `/` deja de ser la presentación de la app y pasa a ser el dashboard. Con el hito 3 las secciones ya tienen contenido; antes de pasarlo, revisa que `CORS_ORIGENES_PUBLICO` de producción incluya `https://vocesdeizquierda.com` y `https://www.vocesdeizquierda.com`.

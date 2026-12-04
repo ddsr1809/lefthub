@@ -24,6 +24,8 @@
 <link rel="preload" href="/fuentes/montserrat.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/sitio.css">
 <script src="/sitio.js" defer></script>
+<script src="/formatos.js" defer></script>
+<script src="/contenido.js" defer></script>
 </head>
 <body>
 <a class="saltar" href="#contenido">Ir al contenido</a>
@@ -57,18 +59,23 @@
   </nav>
 
   <div class="columna">
-<main id="contenido" class="principal">
+<main id="contenido" class="principal" data-seccion="directorio">
   <h1>Directorio</h1>
   <p class="bajada">Todos los canales de YouTube, creadores y medios, por grupo: General, Televisión pública y Política y gobierno.</p>
 
-  <div class="pronto">
-    <p><strong>Esta sección se está preparando.</strong></p>
-    <p>Mientras tanto, la encuentras en la app.</p>
-    <p><a class="boton-tienda" href="https://play.google.com/store/apps/details?id=com.vocesdeizquierda.lefthub">
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>
-      Descárgala gratis en Google Play
-    </a></p>
-  </div>
+  <div class="contenido" data-contenido aria-busy="true"></div>
+  <noscript><p class="explicacion">Para ver esta sección hace falta JavaScript. Mientras tanto, la encuentras en la app.</p></noscript>
+  <section class="bloque app solo-telefono" aria-labelledby="titulo-app">
+    <h2 id="titulo-app">La app</h2>
+    <p>Para que te avise cuando publican, usa la app.</p>
+    <div class="acciones">
+      <a class="boton-tienda" href="https://play.google.com/store/apps/details?id=com.vocesdeizquierda.lefthub">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>
+        Descárgala gratis en Google Play
+      </a>
+      <a href="/la-app/">Qué tiene la app</a>
+    </div>
+  </section>
 </main>
 
 <footer class="pie-sitio">
