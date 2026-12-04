@@ -14,6 +14,7 @@ Qué protege a las personas que usan la app y al dueño del sistema, dónde est�
 | Panel y chat del equipo | Solo con una sesión abierta con Google o Apple. El identificador del teléfono nunca da acceso de administrador |
 | Entrar | Límite de entradas por IP en `/api/auth`; fail2ban saca del firewall a quien insiste |
 | Quién habla con la API | Solo la app original: firma con la llave de la app y App Check (Play Integrity). Se elige en el panel si solo se avisa o se exige |
+| API del sitio | `/api/publico/**` sin cuenta: solo GET, solo datos del directorio (sin usuarios, IP, chat ni reportes), caché de 1 a 5 min, su propio límite por IP y CORS solo para el sitio. Ver [API pública del sitio](#api-pública-del-sitio) |
 | VPS | Firewall (solo SSH, 80 y 443), fail2ban, parches automáticos, SSH endurecido, Apache sin versión y con HSTS y CSP en el panel |
 | Respaldos | Diarios, cifrados para la llave pública del dueño: el VPS puede cifrarlos pero no abrirlos |
 | Retención | La IP, la compañía y el agente se borran tras 90 días sin abrir la app |
@@ -65,6 +66,18 @@ Las huellas son HMAC-SHA256 con `DATOS_INDICE`. Sirven para encontrar «este cor
 - **«Cerrar sesión» en Android ahora sí cierra.** Antes, la app olvidaba su token y la sesión invisible siguiente devolvía la misma cuenta de Google. Ahora llama a `/api/auth/salir`, que desliga el teléfono. Las versiones anteriores de la app siguen con el comportamiento viejo.
 - **Límite de entradas:** 60 por IP de margen y una más cada 2 s en `/api/auth/*`. Es generoso a propósito: muchos teléfonos comparten IP en las redes móviles (CGNAT).
 
+## API pública del sitio
+
+El sitio vocesdeizquierda.com lee `/api/publico/**` desde el navegador, sin cuenta, sin la firma de la app y sin App Check. Lo que la protege:
+
+- **Solo lectura.** `SeguridadConfig` permite GET y niega cualquier otro método en esas rutas. `FiltroJwt` ni mira una sesión ahí.
+- **Solo datos públicos.** Los DTO están aparte (`publico/PublicoDtos`): un campo nuevo en un DTO de la app no aparece en el sitio. Nada de usuarios, IP, correo, chat, reportes ni compras.
+- **Caché.** Cada respuesta se guarda en memoria de 1 a 5 minutos (`publico/CacheDelSitio`) y va con `Cache-Control: public`. La base calcula cada lista una vez por periodo, no una por visita. No gasta cuota de YouTube: todo sale de la base.
+- **Límite por IP propio:** 120 de margen y dos más por segundo, con sus propias cubetas (no gasta el margen de `/api/auth`). Al pasarse, 429 con `Retry-After`.
+- **CORS** solo para los orígenes de `CORS_ORIGENES_PUBLICO`, solo GET y sin credenciales. CORS no impide un `curl`: lo que protege es que los datos ya son públicos y el límite.
+- **Mantenimiento:** el 503 del panel corta también al sitio. La versión mínima y las bajas por versión no, porque el sitio no tiene versión.
+- **Pruebas:** `SitioPublicoTest` recorre todos los controladores y falla si otra ruta cae bajo `/api/publico`, si ahí aparece algo que no sea GET o si un DTO del sitio lleva un campo de datos personales.
+
 ## Llave de la app
 
 Que solo la app oficial hable con `leftapp.vocesdeizquierda.com`. Cada petición de la app trae dos pruebas, y el servidor (`seguridad/FiltroDeApp`) las comprueba:
@@ -74,7 +87,7 @@ Que solo la app oficial hable con `leftapp.vocesdeizquierda.com`. Cada petición
 | **Firma con la llave de la app** (`X-App-Llave`, `X-App-Hora`, `X-App-Nonce`, `X-App-Firma`) | Que quien llama tiene la llave que va dentro de la app. HMAC-SHA256 del método, la ruta, la hora y un nonce de un solo uso: una petición copiada no se puede repetir, y una de hace más de 5 minutos no vale | La llave va dentro del APK: quien descompile la app con paciencia puede sacarla. Frena a scripts, bots y escáneres, no a alguien decidido |
 | **App Check con Play Integrity** (`X-Firebase-AppCheck`) | Google confirma que es la app firmada por Play, instalada desde Play, en un teléfono Android real. El token lo firma Google y dura una hora | Se quedan sin token los teléfonos sin servicios de Google (algunos Huawei), con root, o con la app instalada fuera de Play |
 
-**No las necesitan:** el panel (va con su sesión de administrador), entrar con Google o Apple (exige un token real de esa cuenta), `/api/servidor`, las fotos públicas (`/api/fotos`), el webhook de YouTube y las tareas internas.
+**No las necesitan:** el panel (va con su sesión de administrador), entrar con Google o Apple (exige un token real de esa cuenta), `/api/servidor`, las fotos públicas (`/api/fotos`), la API del sitio (`/api/publico`), el webhook de YouTube y las tareas internas.
 
 **Qué se hace con las que fallan** se elige en el panel, **Apps → Llave de la app**, para cada prueba por separado, y vale en medio minuto:
 

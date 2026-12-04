@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -80,6 +81,22 @@ public class ManejadorDeErrores {
 
         return ResponseEntity.badRequest()
                 .body(cuerpo(HttpStatus.BAD_REQUEST, mensaje, peticion));
+    }
+
+    /**
+     * Un dato de la ruta o de la consulta que no se entiende: un id que no es
+     * un UUID, un número que no es número. Es un error de quien pide, no del
+     * servidor; sin esto caía en el catch-all como 500 y con traza completa.
+     * Importa sobre todo en la API pública del sitio, que cualquier bot puede
+     * probar con lo que quiera.
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<Map<String, Object>> deTipo(
+            MethodArgumentTypeMismatchException e, HttpServletRequest peticion
+    ) {
+        log.debug("Dato no válido en {}: {}", peticion.getRequestURI(), e.getName());
+        return ResponseEntity.badRequest()
+                .body(cuerpo(HttpStatus.BAD_REQUEST, "La dirección tiene un dato que no es válido.", peticion));
     }
 
     @ExceptionHandler(IllegalStateException.class)

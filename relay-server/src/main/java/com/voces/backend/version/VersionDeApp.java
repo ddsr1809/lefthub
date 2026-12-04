@@ -1,5 +1,7 @@
 package com.voces.backend.version;
 
+import com.voces.backend.publico.SitioPublico;
+
 import java.util.Collection;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -142,6 +144,9 @@ public final class VersionDeApp {
      */
     public static boolean rechazada(String minimaAndroid, String minimaIos, Collection<String> bajas,
                                     String metodo, String ruta, String plataforma, String version) {
+        // El sitio no es una app: no dice versión, y sin versión contaría
+        // como la más vieja de todas.
+        if (SitioPublico.es(ruta)) return false;
         if (!deUnaApp(metodo, ruta, plataforma)) return false;
         String de = plataforma(plataforma);
 
@@ -162,6 +167,16 @@ public final class VersionDeApp {
         if ("OPTIONS".equalsIgnoreCase(metodo)) return false;
         if (!esDeLaApp(ruta)) return false;
         return !PANEL.equals(plataforma(plataforma));
+    }
+
+    /**
+     * Si el modo mantenimiento corta esta petición: las de las apps y todas
+     * las de la API pública del sitio, digan lo que digan sus cabeceras.
+     * Nunca la consulta previa de CORS, que el navegador hace sin ellas.
+     */
+    public static boolean alcanzaElMantenimiento(String metodo, String ruta, String plataforma) {
+        if ("OPTIONS".equalsIgnoreCase(metodo)) return false;
+        return SitioPublico.es(ruta) || deUnaApp(metodo, ruta, plataforma);
     }
 
     /**

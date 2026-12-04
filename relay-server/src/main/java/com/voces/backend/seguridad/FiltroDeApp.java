@@ -1,5 +1,6 @@
 package com.voces.backend.seguridad;
 
+import com.voces.backend.publico.SitioPublico;
 import com.voces.backend.version.VersionDeApp;
 import com.voces.backend.seguridad.ModosDeLaApp.Modo;
 import jakarta.servlet.FilterChain;
@@ -34,6 +35,8 @@ import java.util.List;
  *       panel entra por ahí.</li>
  *   <li>/api/servidor (si el servidor está vivo) y /api/fotos (imágenes
  *       públicas que se pintan en un img).</li>
+ *   <li>/api/publico: la API de solo lectura del sitio, que lee cualquier
+ *       navegador (ver publico/SitioPublico).</li>
  * </ul>
  *
  * <h2>Al rechazar</h2>
@@ -50,7 +53,8 @@ public class FiltroDeApp extends OncePerRequestFilter {
     public static final String CABECERA_MOTIVO = "X-App-Motivo";
 
     static final List<String> EXENTAS = List.of(
-            "/api/admin/", "/api/auth/google", "/api/auth/apple", "/api/servidor", "/api/fotos/");
+            "/api/admin/", "/api/auth/google", "/api/auth/apple", "/api/servidor", "/api/fotos/",
+            SitioPublico.PREFIJO);
 
     private final FirmaDeApp firma;
     private final VerificadorAppCheck appCheck;
