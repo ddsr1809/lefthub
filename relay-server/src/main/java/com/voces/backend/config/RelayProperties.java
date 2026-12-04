@@ -132,7 +132,12 @@ public record RelayProperties(
             @DefaultValue("") String tokenInterno
     ) {}
 
-    public record Cors(@DefaultValue("") String origenes) {}
+    /**
+     * @param origenes los del panel, para todo /api
+     * @param publico  los del sitio vocesdeizquierda.com, solo para la API
+     *                 pública (/api/publico/**)
+     */
+    public record Cors(@DefaultValue("") String origenes, @DefaultValue("") String publico) {}
 
     /**
      * De dónde se toman las fotos de perfil de las redes sociales.

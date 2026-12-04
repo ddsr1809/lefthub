@@ -220,4 +220,29 @@ class VersionDeAppTest {
         assertEquals(MantenimientoService.LARGO_MENSAJE,
                 MantenimientoService.limpiar("a".repeat(1000)).length());
     }
+
+    @Test
+    @DisplayName("El sitio no tiene versión y no se le pide, aunque haya mínima o bajas")
+    void sitioSinVersion() {
+        assertFalse(rechazada("9.0.0", "9.0.0", "/api/publico/directorio", null, null));
+        assertFalse(VersionDeApp.rechazada("9.0.0", "", List.of("android:0"),
+                "GET", "/api/publico/en-vivo", null, null));
+        // Lo que solo se le parece sigue siendo de la app.
+        assertTrue(rechazada("9.0.0", "", "/api/publicaciones", null, null));
+    }
+
+    @Test
+    @DisplayName("El mantenimiento corta también al sitio, pero nunca la consulta previa de CORS")
+    void mantenimientoDelSitio() {
+        assertTrue(VersionDeApp.alcanzaElMantenimiento("GET", "/api/publico/directorio", null));
+        assertTrue(VersionDeApp.alcanzaElMantenimiento("GET", "/api/publico/directorio", "panel"),
+                "la cabecera del panel no lo libra");
+        assertFalse(VersionDeApp.alcanzaElMantenimiento("OPTIONS", "/api/publico/directorio", null));
+
+        // Lo de siempre no cambia.
+        assertTrue(VersionDeApp.alcanzaElMantenimiento("GET", "/api/creadores", "android"));
+        assertFalse(VersionDeApp.alcanzaElMantenimiento("GET", "/api/creadores", "panel"));
+        assertFalse(VersionDeApp.alcanzaElMantenimiento("GET", "/api/admin/usuarios", null));
+        assertFalse(VersionDeApp.alcanzaElMantenimiento("GET", "/api/servidor", null));
+    }
 }

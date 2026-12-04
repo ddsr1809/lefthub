@@ -2,6 +2,7 @@ package com.voces.backend.config;
 
 import com.voces.backend.seguridad.EstadoDeSesiones;
 import com.voces.backend.auth.ServicioJwt;
+import com.voces.backend.publico.SitioPublico;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -74,9 +75,14 @@ public class FiltroJwt extends OncePerRequestFilter {
         cadena.doFilter(peticion, respuesta);
     }
 
-    /** El webhook no lleva token: se autentica por HMAC. */
+    /**
+     * El webhook no lleva token: se autentica por HMAC. La API pública del
+     * sitio no usa sesión: si un navegador mandara una, ni se mira (ni se
+     * consulta la base por ella).
+     */
     @Override
     protected boolean shouldNotFilter(@NonNull HttpServletRequest peticion) {
-        return peticion.getServletPath().startsWith("/websub");
+        String ruta = peticion.getServletPath();
+        return ruta.startsWith("/websub") || SitioPublico.es(ruta);
     }
 }

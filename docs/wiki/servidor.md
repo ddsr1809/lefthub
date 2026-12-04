@@ -21,6 +21,7 @@ El servidor es una app Spring Boot 3.4.1 en Java 21 con PostgreSQL 17, Flyway y 
 | `stickers` | Paquetes de stickers por creador (WebP 512×512) |
 | `avisos` | Notificaciones que el equipo manda desde el panel, con historial |
 | `version` | `/api/servidor`, mantenimiento (503), versión mínima y bajas por versión (426) |
+| `publico` | API de solo lectura del sitio vocesdeizquierda.com, sin cuenta: directorio, novedades, en vivo, lo más visto, fichas y totales, con caché |
 | `acceso` | Último acceso por cuenta, país y ASN con bases DB-IP locales, posibles bots |
 | `seguridad` | Datos personales cifrados en la base (correo, IP, token de Apple, compras), huella del teléfono, cierre de sesiones, límite de entradas por IP, limpieza de IPs viejas, y la llave de la app (firma + App Check). Ver [Seguridad](seguridad.md) |
 
@@ -35,6 +36,7 @@ El servidor es una app Spring Boot 3.4.1 en Java 21 con PostgreSQL 17, Flyway y 
 | Cuenta | `POST /api/reportes`, `DELETE /api/cuenta`, `POST /api/cuenta/cerrar-sesiones` |
 | Funciones | `/api/youtube/suscripciones`, `/api/anuncios/folio`, `/api/anuncios/compra`, `/api/chat/*`, `/api/recomendaciones`, `/api/editor/*`, `/api/stickers/*`, `/api/fotos/{id}` |
 | Panel | `/api/admin/*` (requiere `es_admin`) |
+| Sitio (sin cuenta, solo GET) | `/api/publico/directorio`, `/novedades[?limite=]`, `/cortos`, `/en-vivo`, `/lo-mas-visto?periodo=hoy\|semana`, `/creadores/{id}`, `/medios/{id}`, `/canales/{id}`, `/totales`. Ver [Seguridad](seguridad.md#api-pública-del-sitio) |
 | Internas | `/websub`, `/internal/renovar`, `/internal/replica/*`, `/internal/versiones/*`, `GET /api/servidor`, `/actuator/health` |
 
 Las apps mandan `X-App-Version` y `X-App-Plataforma` en cada petición; el servidor anota la versión de cada cuenta.
@@ -98,5 +100,6 @@ Tablas centrales: `usuarios`, `creadores`, `productoras`, `canales`, `canales_cr
 | `REPLICA_URL`, `REPLICA_TOKEN` | Copia de producción a testing |
 | `APP_VERSION_MINIMA_ANDROID`, `_IOS` | Versión mínima atendida; vacío = todas |
 | `CORS_ORIGENES` | Orígenes permitidos del panel |
+| `CORS_ORIGENES_PUBLICO` | Orígenes del sitio que leen `/api/publico` (vocesdeizquierda.com y www); vacío = ningún navegador |
 | `APPLE_*` | Entrar con Apple y revocarlo al borrar la cuenta |
 | `FOTOS_API_KEY`, `PERFILES_API_KEY` | unavatar.io y microlink.io; sin clave, 25 al día |

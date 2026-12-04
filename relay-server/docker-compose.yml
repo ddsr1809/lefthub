@@ -64,6 +64,8 @@ services:
       COMPRAS_PAQUETE: ${COMPRAS_PAQUETE:-}
       COMPRAS_PRODUCTO: ${COMPRAS_PRODUCTO:-sin_anuncios}
       CORS_ORIGENES: ${CORS_ORIGENES}
+      # El sitio, que lee /api/publico sin cuenta. Vacio = ningun navegador.
+      CORS_ORIGENES_PUBLICO: ${CORS_ORIGENES_PUBLICO:-}
       REPLICA_URL: ${REPLICA_URL:-}
       REPLICA_TOKEN: ${REPLICA_TOKEN:-}
       # Opcional. La version mas vieja de cada app que todavia se atiende.

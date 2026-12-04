@@ -145,6 +145,8 @@ relay:
 
   cors:
     origenes: ${CORS_ORIGENES:http://localhost:5000}
+    # El sitio vocesdeizquierda.com, que lee la API pública (/api/publico).
+    publico: ${CORS_ORIGENES_PUBLICO:http://localhost:5000,http://localhost:5173}
 
   servidor:
     # El commit del que salió la imagen. Lo pone el pipeline al construirla y

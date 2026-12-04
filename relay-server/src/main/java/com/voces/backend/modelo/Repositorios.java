@@ -315,6 +315,34 @@ public final class Repositorios {
         List<Publicacion> enVivo(@Param("canales") Collection<UUID> canales,
                                  @Param("creadores") Collection<UUID> creadores);
 
+        /**
+         * Lo último de todo el directorio, para las novedades del sitio, que
+         * no tiene a quién seguir. Las mismas colecciones que masVistas (no
+         * pueden llegar vacías), y los cortos aparte, como en la app.
+         */
+        @Query("""
+                select p from Publicacion p
+                where (p.canalId in :canales or (p.canalId is null and p.creadorId in :creadores))
+                  and p.estado <> 'removed'
+                  and ((:cortos = true and p.tipo = 'short') or (:cortos = false and p.tipo <> 'short'))
+                order by p.publicadoEn desc nulls last
+                """)
+        List<Publicacion> delDirectorio(@Param("canales") Collection<UUID> canales,
+                                        @Param("creadores") Collection<UUID> creadores,
+                                        @Param("cortos") boolean cortos,
+                                        Pageable pagina);
+
+        /** Cuántos hay en delDirectorio: para los totales del sitio. */
+        @Query("""
+                select count(p) from Publicacion p
+                where (p.canalId in :canales or (p.canalId is null and p.creadorId in :creadores))
+                  and p.estado <> 'removed'
+                  and ((:cortos = true and p.tipo = 'short') or (:cortos = false and p.tipo <> 'short'))
+                """)
+        long contarDelDirectorio(@Param("canales") Collection<UUID> canales,
+                                 @Param("creadores") Collection<UUID> creadores,
+                                 @Param("cortos") boolean cortos);
+
         @Modifying
         @Query("update Publicacion p set p.reportes = p.reportes + 1 where p.videoId = :videoId")
         void sumarReporte(@Param("videoId") String videoId);
