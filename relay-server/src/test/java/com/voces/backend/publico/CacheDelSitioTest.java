@@ -107,6 +107,14 @@ class CacheDelSitioTest {
     }
 
     @Test
+    @DisplayName("Sin clase, o con una que no se conoce, va al final y no truena")
+    void claseDesconocida() {
+        assertEquals(0, SitioService.ordenDeClase(Clase.GENERAL));
+        assertEquals(Clase.TODAS.size(), SitioService.ordenDeClase(null));
+        assertEquals(Clase.TODAS.size(), SitioService.ordenDeClase("otra"));
+    }
+
+    @Test
     @DisplayName("Del DTO de la app al del sitio pasan solo los campos elegidos")
     void mapeo() {
         UUID creador = UUID.randomUUID();

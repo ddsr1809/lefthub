@@ -223,6 +223,9 @@ public class SitioService {
 
     /** General primero; una clase que no se conoce, al final. */
     static int ordenDeClase(String clase) {
+        // List.of no admite null ni para preguntar: indexOf(null) lanza
+        // NullPointerException en vez de devolver -1.
+        if (clase == null) return Clase.TODAS.size();
         int i = Clase.TODAS.indexOf(clase);
         return i < 0 ? Clase.TODAS.size() : i;
     }
