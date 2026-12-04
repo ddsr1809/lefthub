@@ -1,0 +1,193 @@
+package com.voces.backend.publico;
+
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.config.BeanDefinition;
+import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
+import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.core.type.filter.AnnotationTypeFilter;
+import org.springframework.http.ResponseEntity;
+import org.springframework.util.AntPathMatcher;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.lang.reflect.Method;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.RecordComponent;
+import java.lang.reflect.Type;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * Que la API pública del sitio no abra nada de más.
+ *
+ * Recorre todos los controladores del servidor por reflexión, sin levantar
+ * Spring ni la base, y comprueba que las únicas rutas bajo /api/publico son
+ * las de SitioController, que ahí solo hay GET, que ninguna otra ruta cae
+ * en lo público, y que lo que se devuelve son solo los records de
+ * PublicoDtos, sin campos de datos personales.
+ */
+class SitioPublicoTest {
+
+    private record Ruta(Class<?> controlador, Method metodo, String ruta, Set<RequestMethod> verbos) {
+        @Override
+        public String toString() {
+            return controlador.getSimpleName() + "." + metodo.getName() + " " + verbos + " " + ruta;
+        }
+    }
+
+    private static final AntPathMatcher PATRONES = new AntPathMatcher();
+    private static List<Ruta> rutas;
+
+    @BeforeAll
+    static void leerControladores() throws Exception {
+        ClassPathScanningCandidateComponentProvider buscador = new ClassPathScanningCandidateComponentProvider(false);
+        buscador.addIncludeFilter(new AnnotationTypeFilter(RestController.class));
+
+        rutas = new ArrayList<>();
+        for (BeanDefinition definicion : buscador.findCandidateComponents("com.voces.backend")) {
+            Class<?> clase = Class.forName(definicion.getBeanClassName(), false, SitioPublicoTest.class.getClassLoader());
+            RequestMapping deLaClase = AnnotatedElementUtils.findMergedAnnotation(clase, RequestMapping.class);
+            String[] prefijos = deLaClase != null && deLaClase.path().length > 0 ? deLaClase.path() : new String[]{""};
+
+            for (Method metodo : clase.getDeclaredMethods()) {
+                RequestMapping mapa = AnnotatedElementUtils.findMergedAnnotation(metodo, RequestMapping.class);
+                if (mapa == null) continue;
+                String[] caminos = mapa.path().length > 0 ? mapa.path() : new String[]{""};
+                Set<RequestMethod> verbos = mapa.method().length > 0
+                        ? Set.of(mapa.method()) : Set.of(RequestMethod.values());
+                for (String prefijo : prefijos) {
+                    for (String camino : caminos) {
+                        rutas.add(new Ruta(clase, metodo, prefijo + camino, verbos));
+                    }
+                }
+            }
+        }
+        assertTrue(rutas.size() > 50, "se encontraron muy pocas rutas: " + rutas.size());
+    }
+
+    private static boolean publica(String ruta) {
+        // Las variables {id} no importan para saber si cae bajo el patrón.
+        return PATRONES.match(SitioPublico.PATRON, ruta) || SitioPublico.es(ruta);
+    }
+
+    // --- Qué rutas son públicas ------------------------------------------------
+
+    @Test
+    @DisplayName("Lo público empieza por /api/publico/ y nada más")
+    void prefijo() {
+        assertTrue(SitioPublico.es("/api/publico/directorio"));
+        assertTrue(SitioPublico.es("/api/publico/creadores/" + UUID.randomUUID()));
+
+        assertFalse(SitioPublico.es("/api/publico"));
+        assertFalse(SitioPublico.es("/api/publicos/x"));
+        assertFalse(SitioPublico.es("/api/publicaciones"));
+        assertFalse(SitioPublico.es("/api/admin/publico/x"));
+        assertFalse(SitioPublico.es(null));
+    }
+
+    @Test
+    @DisplayName("Solo SitioController tiene rutas bajo /api/publico")
+    void soloElSitio() {
+        List<Ruta> intrusas = rutas.stream()
+                .filter(r -> publica(r.ruta()) && r.controlador() != SitioController.class)
+                .toList();
+        assertEquals(List.of(), intrusas, "rutas que quedarían abiertas sin sesión");
+    }
+
+    @Test
+    @DisplayName("Todas las rutas de SitioController son públicas y solo de lectura")
+    void sitioSoloLee() {
+        List<Ruta> delSitio = rutas.stream().filter(r -> r.controlador() == SitioController.class).toList();
+        assertFalse(delSitio.isEmpty());
+
+        for (Ruta r : delSitio) {
+            assertTrue(publica(r.ruta()), "fuera de /api/publico: " + r);
+            assertEquals(Set.of(RequestMethod.GET), r.verbos(), "solo GET: " + r);
+        }
+    }
+
+    @Test
+    @DisplayName("Ninguna ruta privada de la app o del panel quedó abierta")
+    void privadasCerradas() {
+        // Las de siempre, que deben seguir sin ser públicas.
+        for (String privada : List.of("/api/perfil", "/api/publicaciones", "/api/publicaciones/en-vivo",
+                "/api/publicaciones/mas-vistas", "/api/creadores", "/api/vistos", "/api/chat/mensajes",
+                "/api/admin/usuarios", "/api/reportes", "/api/cuenta", "/api/auth/anonimo")) {
+            assertFalse(publica(privada), privada);
+        }
+        // Y todas las que hay hoy en el servidor, fuera del sitio.
+        rutas.stream()
+                .filter(r -> r.controlador() != SitioController.class)
+                .forEach(r -> assertFalse(publica(r.ruta()), "abierta sin sesión: " + r));
+    }
+
+    // --- Qué se devuelve ---------------------------------------------------------
+
+    /** Nombres de campo que no pueden salir en el sitio, aunque vengan vacíos. */
+    private static final List<String> PROHIBIDOS = List.of(
+            "usuario", "correo", "email", "ip", "agente", "asn", "red", "pais", "dispositivo", "device",
+            "huella", "token", "llave", "sesion", "chat", "reporte", "compra", "folio", "admin",
+            "notificado", "aviso", "favorito", "seguid", "vistos", "editor", "espectadores");
+
+    @Test
+    @DisplayName("Los records del sitio solo llevan datos públicos")
+    void dtosSinDatosPersonales() {
+        Class<?>[] records = Arrays.stream(PublicoDtos.class.getDeclaredClasses())
+                .filter(Class::isRecord)
+                .toArray(Class<?>[]::new);
+        assertTrue(records.length >= 8);
+
+        for (Class<?> record : records) {
+            for (RecordComponent campo : record.getRecordComponents()) {
+                String nombre = campo.getName().toLowerCase(Locale.ROOT);
+                for (String prohibido : PROHIBIDOS) {
+                    boolean coincide = prohibido.length() <= 3
+                            ? nombre.equals(prohibido) || nombre.startsWith(prohibido + "_")
+                            : nombre.contains(prohibido);
+                    assertFalse(coincide, record.getSimpleName() + "." + campo.getName());
+                }
+                assertTrue(tipoPermitido(campo.getGenericType()),
+                        "tipo no permitido en " + record.getSimpleName() + "." + campo.getName()
+                                + ": " + campo.getGenericType());
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("SitioController solo devuelve records de PublicoDtos")
+    void controladorDevuelvePublico() {
+        for (Ruta r : rutas.stream().filter(r -> r.controlador() == SitioController.class).toList()) {
+            Type tipo = r.metodo().getGenericReturnType();
+            assertInstanceOf(ParameterizedType.class, tipo, r.toString());
+            ParameterizedType respuesta = (ParameterizedType) tipo;
+            assertEquals(ResponseEntity.class, respuesta.getRawType(), r.toString());
+
+            Type cuerpo = respuesta.getActualTypeArguments()[0];
+            Type dentro = cuerpo instanceof ParameterizedType lista && lista.getRawType() == List.class
+                    ? lista.getActualTypeArguments()[0] : cuerpo;
+            assertTrue(dentro instanceof Class<?> c && c.isRecord() && c.getEnclosingClass() == PublicoDtos.class,
+                    "devuelve algo que no es de PublicoDtos: " + r);
+        }
+    }
+
+    private static boolean tipoPermitido(Type tipo) {
+        if (tipo instanceof ParameterizedType p) {
+            return p.getRawType() == List.class && tipoPermitido(p.getActualTypeArguments()[0]);
+        }
+        if (!(tipo instanceof Class<?> c)) return false;
+        if (c.isRecord()) return c.getEnclosingClass() == PublicoDtos.class;
+        return c == String.class || c == UUID.class || c == Instant.class
+                || c == Long.class || c == Integer.class || c == Boolean.class
+                || c == long.class || c == int.class || c == boolean.class;
+    }
+}

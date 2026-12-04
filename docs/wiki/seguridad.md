@@ -10,10 +10,11 @@ Qué protege a las personas que usan la app y al dueño del sistema, dónde est�
 | --- | --- |
 | Datos de las personas en la base | Correo, IP, token de Apple, comprobante y orden de compra, y autor de altas desde la app, cifrados con AES-256-GCM. El chat ya iba cifrado. El identificador del teléfono se guarda solo como huella |
 | Llaves | En el `.env` de cada ambiente, nunca en la base. Van también dentro del respaldo cifrado |
-| Sesiones | JWT de 30 días que se comprueban contra la base en cada petición: se pueden cerrar, y quitar el rol de administrador surte efecto al momento |
+| Sesiones | JWT de 30 días (en el panel, lo que se elija al entrar: hasta un año) que se comprueban contra la base en cada petición: se pueden cerrar, y quitar el rol de administrador surte efecto al momento |
 | Panel y chat del equipo | Solo con una sesión abierta con Google o Apple. El identificador del teléfono nunca da acceso de administrador |
 | Entrar | Límite de entradas por IP en `/api/auth`; fail2ban saca del firewall a quien insiste |
 | Quién habla con la API | Solo la app original: firma con la llave de la app y App Check (Play Integrity). Se elige en el panel si solo se avisa o se exige |
+| API del sitio | `/api/publico/**` sin cuenta: solo GET, solo datos del directorio (sin usuarios, IP, chat ni reportes), caché de 1 a 5 min, su propio límite por IP y CORS solo para el sitio. Ver [API pública del sitio](#api-pública-del-sitio) |
 | VPS | Firewall (solo SSH, 80 y 443), fail2ban, parches automáticos, SSH endurecido, Apache sin versión y con HSTS y CSP en el panel |
 | Respaldos | Diarios, cifrados para la llave pública del dueño: el VPS puede cifrarlos pero no abrirlos |
 | Retención | La IP, la compañía y el agente se borran tras 90 días sin abrir la app |
@@ -58,11 +59,24 @@ Las huellas son HMAC-SHA256 con `DATOS_INDICE`. Sirven para encontrar «este cor
 ## Sesiones
 
 - El token dura 30 días y la app lo renueva al abrirse. En cada petición, el servidor comprueba en la base (con 30 s de memoria) que la cuenta existe y que nadie cerró sus sesiones después de emitirlo.
+- **Sesión del panel: se elige al entrar.** «Hasta cerrar el navegador» (como antes: `sessionStorage`, token de 30 días que se olvida al cerrar), «7 días» o «Un año» (`localStorage`: sigue al cerrar el navegador y lo comparten las pestañas; salir en una saca a las demás). El panel manda `diasSesion` a `/api/auth/google` y el servidor emite el token con esa duración (`ServicioJwt.diasDeSesion`: solo con rol de administrador y de 1 a 365 días; a cualquier otra cuenta, 30). El menú dice hasta cuándo vale. Un token de un año es una llave del panel guardada en ese navegador: en una computadora compartida, «Hasta cerrar el navegador»; si se pierde la computadora, «Cerrar todas sus sesiones» (abajo) la anula al momento.
 - **Administrador = la base y el token de acuerdo.** El rol solo viaja en tokens emitidos al entrar con Google o Apple (o al renovar uno que ya lo tenía). Quitar el rol en el panel corta el acceso al momento, aunque esa persona tenga el panel abierto.
 - **El teléfono nunca da acceso de administrador.** Si la sesión del dueño caduca tras un mes sin abrir la app, la app recupera la cuenta con el identificador del teléfono, pero sin rol: para el chat del equipo hay que «Cerrar sesión» y volver a «Guardar con Google».
 - **Cerrar todas las sesiones de una cuenta:** Panel → Usuarios → la cuenta → «Cerrar todas sus sesiones» (`POST /api/admin/usuarios/{id}/cerrar-sesiones`), o la propia persona con `POST /api/cuenta/cerrar-sesiones`. Además desliga su teléfono: vuelve a entrar con Google o Apple y no pierde nada. A un invitado no se le puede hacer (sin teléfono, su cuenta quedaría perdida).
 - **«Cerrar sesión» en Android ahora sí cierra.** Antes, la app olvidaba su token y la sesión invisible siguiente devolvía la misma cuenta de Google. Ahora llama a `/api/auth/salir`, que desliga el teléfono. Las versiones anteriores de la app siguen con el comportamiento viejo.
 - **Límite de entradas:** 60 por IP de margen y una más cada 2 s en `/api/auth/*`. Es generoso a propósito: muchos teléfonos comparten IP en las redes móviles (CGNAT).
+
+## API pública del sitio
+
+El sitio vocesdeizquierda.com lee `/api/publico/**` desde el navegador, sin cuenta, sin la firma de la app y sin App Check. Lo que la protege:
+
+- **Solo lectura.** `SeguridadConfig` permite GET y niega cualquier otro método en esas rutas. `FiltroJwt` ni mira una sesión ahí.
+- **Solo datos públicos.** Los DTO están aparte (`publico/PublicoDtos`): un campo nuevo en un DTO de la app no aparece en el sitio. Nada de usuarios, IP, correo, chat, reportes ni compras.
+- **Caché.** Cada respuesta se guarda en memoria de 1 a 5 minutos (`publico/CacheDelSitio`) y va con `Cache-Control: public`. La base calcula cada lista una vez por periodo, no una por visita. No gasta cuota de YouTube: todo sale de la base.
+- **Límite por IP propio:** 120 de margen y dos más por segundo, con sus propias cubetas (no gasta el margen de `/api/auth`). Al pasarse, 429 con `Retry-After`.
+- **CORS** solo para los orígenes de `CORS_ORIGENES_PUBLICO`, solo GET y sin credenciales. CORS no impide un `curl`: lo que protege es que los datos ya son públicos y el límite.
+- **Mantenimiento:** el 503 del panel corta también al sitio. La versión mínima y las bajas por versión no, porque el sitio no tiene versión.
+- **Pruebas:** `SitioPublicoTest` recorre todos los controladores y falla si otra ruta cae bajo `/api/publico`, si ahí aparece algo que no sea GET o si un DTO del sitio lleva un campo de datos personales.
 
 ## Llave de la app
 
@@ -73,7 +87,7 @@ Que solo la app oficial hable con `leftapp.vocesdeizquierda.com`. Cada petición
 | **Firma con la llave de la app** (`X-App-Llave`, `X-App-Hora`, `X-App-Nonce`, `X-App-Firma`) | Que quien llama tiene la llave que va dentro de la app. HMAC-SHA256 del método, la ruta, la hora y un nonce de un solo uso: una petición copiada no se puede repetir, y una de hace más de 5 minutos no vale | La llave va dentro del APK: quien descompile la app con paciencia puede sacarla. Frena a scripts, bots y escáneres, no a alguien decidido |
 | **App Check con Play Integrity** (`X-Firebase-AppCheck`) | Google confirma que es la app firmada por Play, instalada desde Play, en un teléfono Android real. El token lo firma Google y dura una hora | Se quedan sin token los teléfonos sin servicios de Google (algunos Huawei), con root, o con la app instalada fuera de Play |
 
-**No las necesitan:** el panel (va con su sesión de administrador), entrar con Google o Apple (exige un token real de esa cuenta), `/api/servidor`, las fotos públicas (`/api/fotos`), el webhook de YouTube y las tareas internas.
+**No las necesitan:** el panel (va con su sesión de administrador), entrar con Google o Apple (exige un token real de esa cuenta), `/api/servidor`, las fotos públicas (`/api/fotos`), la API del sitio (`/api/publico`), el webhook de YouTube y las tareas internas.
 
 **Qué se hace con las que fallan** se elige en el panel, **Apps → Llave de la app**, para cada prueba por separado, y vale en medio minuto:
 

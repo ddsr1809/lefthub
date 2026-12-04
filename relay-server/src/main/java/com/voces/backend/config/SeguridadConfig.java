@@ -1,6 +1,7 @@
 package com.voces.backend.config;
 
 import com.voces.backend.auth.ServicioJwt;
+import com.voces.backend.publico.SitioPublico;
 import com.voces.backend.seguridad.CifrasDeLaApp;
 import com.voces.backend.seguridad.EstadoDeSesiones;
 import com.voces.backend.seguridad.FiltroDeApp;
@@ -82,6 +83,13 @@ public class SeguridadConfig {
                         // poder preguntarlo desde fuera con un curl.
                         .requestMatchers(HttpMethod.GET, "/api/servidor").permitAll()
 
+                        // La API del sitio: la lee cualquiera, sin cuenta, y
+                        // solo se lee. Cualquier otro método se niega aquí,
+                        // aunque algún día aparezca un controlador que lo
+                        // acepte. Ver publico/SitioPublico.
+                        .requestMatchers(HttpMethod.GET, SitioPublico.PATRON).permitAll()
+                        .requestMatchers(SitioPublico.PATRON).denyAll()
+
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().denyAll()
@@ -93,8 +101,9 @@ public class SeguridadConfig {
                         .referrerPolicy(r -> r.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
                         .contentSecurityPolicy(c -> c.policyDirectives("default-src 'none'; frame-ancestors 'none'")))
                 // Primero el límite de peticiones por IP en las rutas de
-                // entrar: no pasa ni a verificar tokens.
+                // entrar y en las del sitio: no pasan ni a verificar tokens.
                 .addFilterBefore(new LimiteDePeticiones(), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(LimiteDePeticiones.paraElSitio(), UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(new FiltroJwt(jwt, estados), UsernamePasswordAuthenticationFilter.class)
                 // Las apps que ya no se atienden no pasan de aquí, ni ninguna
                 // mientras el servidor está en mantenimiento.
@@ -111,14 +120,25 @@ public class SeguridadConfig {
         return http.build();
     }
 
+    /**
+     * Dos reglas de CORS. La del sitio va primero porque gana la primera que
+     * coincide: solo los orígenes del sitio (CORS_ORIGENES_PUBLICO), solo GET
+     * y sin credenciales, porque no hay sesión que mandar. La del panel es la
+     * de siempre, para el resto de /api.
+     *
+     * CORS no es lo que protege estas rutas (un curl no lo mira): solo evita
+     * que otro sitio las use desde el navegador de sus visitantes. Lo que las
+     * protege es que solo dan datos públicos y el límite por IP.
+     */
     private UrlBasedCorsConfigurationSource fuenteCors() {
-        List<String> origenes = Arrays.stream(config.cors().origenes().split(","))
-                .map(String::trim)
-                .filter(o -> !o.isBlank())
-                .toList();
+        CorsConfiguration delSitio = new CorsConfiguration();
+        delSitio.setAllowedOrigins(origenes(config.cors().publico()));
+        delSitio.setAllowedMethods(List.of("GET", "OPTIONS"));
+        delSitio.setAllowCredentials(false);
+        delSitio.setMaxAge(3600L);
 
         CorsConfiguration configuracion = new CorsConfiguration();
-        configuracion.setAllowedOrigins(origenes);
+        configuracion.setAllowedOrigins(origenes(config.cors().origenes()));
         configuracion.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         configuracion.setAllowedHeaders(List.of("Authorization", "Content-Type",
                 VersionDeApp.CABECERA_VERSION, VersionDeApp.CABECERA_PLATAFORMA));
@@ -126,8 +146,18 @@ public class SeguridadConfig {
         configuracion.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource fuente = new UrlBasedCorsConfigurationSource();
+        fuente.registerCorsConfiguration(SitioPublico.PATRON, delSitio);
         fuente.registerCorsConfiguration("/api/**", configuracion);
         return fuente;
+    }
+
+    /** "https://a.com, https://b.com" como lista, sin vacíos. */
+    static List<String> origenes(String lista) {
+        if (lista == null) return List.of();
+        return Arrays.stream(lista.split(","))
+                .map(String::trim)
+                .filter(o -> !o.isBlank())
+                .toList();
     }
 
     /** Utilidades de sesion para los controladores. */

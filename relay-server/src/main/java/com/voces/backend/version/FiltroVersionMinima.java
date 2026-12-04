@@ -20,7 +20,8 @@ import java.util.Map;
  * Corta el paso a las apps que ya no se atienden: las anteriores a la versión
  * mínima y las versiones dadas de baja desde el panel. Y a todas, mientras el
  * servidor esté en mantenimiento: entonces la respuesta es un 503 con
- * {@code "mantenimiento": true} y el mensaje que se escribió en el panel.
+ * {@code "mantenimiento": true} y el mensaje que se escribió en el panel. El
+ * mantenimiento corta también la API pública del sitio, que no tiene versión.
  *
  * Mientras APP_VERSION_MINIMA_ANDROID y APP_VERSION_MINIMA_IOS estén vacías y
  * no haya ninguna versión dada de baja, no hace nada. Si no, la app recibe un 426
@@ -69,7 +70,7 @@ public class FiltroVersionMinima extends OncePerRequestFilter {
 
         MantenimientoService.Estado estado = mantenimiento.estado();
         if (estado.activo()
-                && VersionDeApp.deUnaApp(peticion.getMethod(), peticion.getServletPath(), plataforma)) {
+                && VersionDeApp.alcanzaElMantenimiento(peticion.getMethod(), peticion.getServletPath(), plataforma)) {
             responder(peticion, respuesta, HttpStatus.SERVICE_UNAVAILABLE, estado.mensaje(), true);
             return;
         }

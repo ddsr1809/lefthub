@@ -2,6 +2,9 @@ package com.voces.backend.seguridad;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockFilterChain;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -115,5 +118,51 @@ class SesionesYLimitesTest {
         Instant despues = AHORA.plus(LimiteDePeticiones.RECARGA);
         assertTrue(limite.permitir("200.1.1.1", despues));
         assertFalse(limite.permitir("200.1.1.1", despues));
+    }
+
+    @Test
+    @DisplayName("El sitio tiene su propio límite, más amplio, y solo en sus rutas")
+    void limiteDelSitio() {
+        LimiteDePeticiones sitio = LimiteDePeticiones.paraElSitio(Clock.fixed(AHORA, ZoneOffset.UTC));
+        for (int i = 0; i < LimiteDePeticiones.MARGEN_SITIO; i++) {
+            assertTrue(sitio.permitir("200.1.1.1", AHORA), "petición " + (i + 1));
+        }
+        assertFalse(sitio.permitir("200.1.1.1", AHORA));
+
+        Instant despues = AHORA.plus(LimiteDePeticiones.RECARGA_SITIO);
+        assertTrue(sitio.permitir("200.1.1.1", despues));
+        assertFalse(sitio.permitir("200.1.1.1", despues));
+
+        // Cubetas aparte: gastar el margen del sitio no toca el de entrar.
+        LimiteDePeticiones entrar = new LimiteDePeticiones(Clock.fixed(AHORA, ZoneOffset.UTC));
+        assertTrue(entrar.permitir("200.1.1.1", AHORA));
+
+        assertTrue(sitio.shouldNotFilter(peticion("/api/auth/anonimo")));
+        assertTrue(sitio.shouldNotFilter(peticion("/api/creadores")));
+        assertFalse(sitio.shouldNotFilter(peticion("/api/publico/en-vivo")));
+        assertTrue(entrar.shouldNotFilter(peticion("/api/publico/en-vivo")));
+        assertFalse(entrar.shouldNotFilter(peticion("/api/auth/anonimo")));
+    }
+
+    @Test
+    @DisplayName("Al pasarse, el sitio recibe un 429 con su mensaje y cuándo volver")
+    void respuestaDelSitio() throws Exception {
+        LimiteDePeticiones sitio = LimiteDePeticiones.paraElSitio(Clock.fixed(AHORA, ZoneOffset.UTC));
+        for (int i = 0; i < LimiteDePeticiones.MARGEN_SITIO; i++) sitio.permitir("200.1.1.1", AHORA);
+
+        MockHttpServletRequest peticion = peticion("/api/publico/novedades");
+        peticion.setRemoteAddr("200.1.1.1");
+        MockHttpServletResponse respuesta = new MockHttpServletResponse();
+        sitio.doFilter(peticion, respuesta, new MockFilterChain());
+
+        assertEquals(429, respuesta.getStatus());
+        assertEquals("5", respuesta.getHeader("Retry-After"));
+        assertTrue(respuesta.getContentAsString().contains("demasiadas consultas"));
+    }
+
+    private static MockHttpServletRequest peticion(String ruta) {
+        MockHttpServletRequest p = new MockHttpServletRequest("GET", ruta);
+        p.setServletPath(ruta);
+        return p;
     }
 }

@@ -137,6 +137,17 @@ class FirmaDeAppTest {
     }
 
     @Test
+    @DisplayName("La API del sitio no pide la llave; lo que solo se le parece, sí")
+    void exentaElSitio() {
+        assertTrue(FiltroDeApp.exenta("/api/publico/directorio"));
+        assertTrue(FiltroDeApp.exenta("/api/publico/creadores/abc"));
+
+        assertFalse(FiltroDeApp.exenta("/api/publicos"));
+        assertFalse(FiltroDeApp.exenta("/api/publicaciones"), "las novedades de la app siguen pidiéndola");
+        assertFalse(FiltroDeApp.exenta("/api/publicaciones/en-vivo"));
+    }
+
+    @Test
     @DisplayName("Las cifras cuentan cada resultado y cierran la hora")
     void cifras() {
         CifrasDeLaApp c = new CifrasDeLaApp(Clock.fixed(AHORA, ZoneOffset.UTC));

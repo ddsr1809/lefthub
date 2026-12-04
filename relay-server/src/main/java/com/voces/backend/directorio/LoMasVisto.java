@@ -15,24 +15,26 @@ import java.time.Instant;
  * cada 20 minutos, así que el orden de «Hoy» y de «Semana» va como mucho 20 minutos
  * detrás de YouTube.
  *
+ * El sitio (publico/SitioService) usa las mismas reglas.
+ *
  * Lógica pura, sin Spring, para poder probarla sola.
  */
-final class LoMasVisto {
+public final class LoMasVisto {
 
     private LoMasVisto() {}
 
     /** Cuántos videos trae como mucho, pida lo que pida la app. */
-    static final int MAXIMO = 30;
+    public static final int MAXIMO = 30;
 
     /** Cuántos trae si la app no dice. */
-    static final int POR_DEFECTO = 20;
+    public static final int POR_DEFECTO = 20;
 
     /**
      * El periodo en el que se busca. Cuenta hacia atrás desde ahora, no
      * desde la medianoche: a las siete de la mañana «Hoy» todavía tiene lo
      * de anoche, que es lo que la persona no ha visto.
      */
-    enum Periodo {
+    public enum Periodo {
         HOY(Duration.ofHours(24)),
         SEMANA(Duration.ofDays(7));
 
@@ -42,18 +44,18 @@ final class LoMasVisto {
             this.largo = largo;
         }
 
-        Instant desde(Instant ahora) {
+        public Instant desde(Instant ahora) {
             return ahora.minus(largo);
         }
 
         /** "hoy" o "semana"; cualquier otra cosa, o nada, es «Hoy». */
-        static Periodo de(String texto) {
+        public static Periodo de(String texto) {
             return "semana".equalsIgnoreCase(texto == null ? "" : texto.trim()) ? SEMANA : HOY;
         }
     }
 
     /** Lo que pidió la app, dentro de lo permitido. */
-    static int cuantos(int pedidos) {
+    public static int cuantos(int pedidos) {
         if (pedidos <= 0) return POR_DEFECTO;
         return Math.min(pedidos, MAXIMO);
     }
