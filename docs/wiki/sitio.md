@@ -34,7 +34,7 @@ Se construye por hitos según el plan del dashboard. Hito 2 (esqueleto): menú, 
 | `sitio.js` | Elige el servidor según el dominio, pide `/api/publico/…` (`Voces.pedir`) y muestra los problemas con un botón para reintentar. Pinta las cifras del Inicio |
 | `contenido.js` | Llena las secciones, las fichas y las tarjetas del Inicio. Cada página dice cuál es con `data-seccion` en su `<main>` y deja un `data-contenido` vacío; el Inicio deja uno por tarjeta (`data-panel`) |
 | `formatos.js` | Las frases de la app en español e inglés: vistas («1.2 mil vistas»), duración («Dura 13 min»), «hace 2 horas», grupos por tipo de cuenta, los canales del directorio y los enlaces de YouTube. También las reglas de los filtros y la búsqueda (`filtrar`, `coincide`). Sin pantalla ni red: `make sitio-test` (o `node web/formatos.test.js`) |
-| `cuenta.js` | La cuenta (hito 6): «Mi cuenta», el botón «Seguir» en el lugar que deja `contenido.js` en cada ficha (`data-seguir`), «Ya lo viste» en los videos (`data-video`) y apuntar un video al abrirlo. Habla con `/api/web` con la cookie de la sesión y el token de App Check. Arriba lleva la configuración: el client_id de Google y la app web de Firebase con su llave de reCAPTCHA |
+| `cuenta.js` | La cuenta (hito 6): «Mi cuenta», el botón «Seguir» en el lugar que deja `contenido.js` en cada ficha (`data-seguir`), «Ya lo viste» en los videos (`data-video`) y apuntar un video al abrirlo. Con la sesión abierta, «Lo que sigues» en la barra y la tarjeta «Lo nuevo de quien sigues» del Inicio (ver [Lo que sigues](#lo-que-sigues-en-la-barra-y-el-inicio)). Habla con `/api/web` con la cookie de la sesión y el token de App Check. Arriba lleva la configuración: el client_id de Google y la app web de Firebase con su llave de reCAPTCHA |
 | `visita.js` | Cuenta la visita a la página (hito 7). Va en todas, también en las que no son del dashboard. Ver [Visitas](#visitas-hito-7) |
 | `idioma.js` | Manda las páginas en español a su versión en inglés si el navegador no está en español (`data-en` en cada página) |
 | `estilos.css` | Presentación de la app y documentos legales |
@@ -64,6 +64,16 @@ Se construye por hitos según el plan del dashboard. Hito 2 (esqueleto): menú, 
 ## Cuentas en el sitio (hito 6)
 
 Quien entra con Google en «Mi cuenta» usa **la misma cuenta que la app** (la de ese correo de Google). Ve a quién sigue, sigue o deja de seguir desde las fichas, y los videos que ya abrió llevan «✓ Ya lo viste». A quien siga desde el sitio, la app le avisa: la app se suscribe a los temas de FCM al leer el perfil, la próxima vez que se abra. Si esa persona usa la app como invitada (sin «Guardar con Google»), al entrar en el sitio se crea una cuenta nueva; cuando en la app toque «Guardar con Google» con ese correo, la app se pasa a esa cuenta y suma lo que tenía, como al cambiar de teléfono. La página se lo explica la primera vez.
+
+### Lo que sigues, en la barra y el Inicio
+
+Con la sesión abierta, el sitio se acomoda a quien entró:
+
+- **Barra de la izquierda** (en la computadora), debajo de las secciones: «Lo que sigues», con la foto y el nombre de cada creador, medio o canal que sigue. Primero quien publicó más reciente; quien no sale entre lo último publicado, después y por nombre. Una insignia dice cuántos videos suyos de los últimos 7 días todavía no abre (sin cortos; los que ya abrió no cuentan). Caben 15; con más, el enlace dice «Ver los N en Mi cuenta». La ficha que se está viendo queda marcada.
+- **Inicio:** la tarjeta «Lo nuevo de quien sigues» va arriba de todas, a todo lo ancho, con los últimos 6 videos de quien sigue. Si todavía no sigue a nadie, dice cómo seguir y lleva al Directorio.
+- **En el teléfono** la barra es la de abajo y la lista no cabe: la oculta `sitio.css`, y queda la tarjeta del Inicio.
+
+Sale de lo mismo que ya pide el Inicio (`novedades?limite=60` y `directorio`), una sola vez por página (`Voces.compartido` en `sitio.js`), así que el servidor no tiene rutas nuevas. Por eso cuenta solo entre los últimos 60 videos publicados: alguien que publicó hace días puede salir sin insignia aunque tenga algo sin ver. La lógica está en `Formatos.loQueSigo`, con pruebas en `formatos.test.js`. Al salir de la cuenta, la lista y la tarjeta se quitan; al seguir o dejar de seguir en una ficha, la lista se pone al día.
 
 **Qué carga y qué guarda.** Quien solo lee el sitio no carga nada de Google ni de reCAPTCHA: `cuenta.js` solo los pide en «Mi cuenta» o si el navegador ya entró (marca `voces.cuenta` en `localStorage`). La sesión va en una cookie `HttpOnly` que pone el servidor: el JavaScript del sitio no la puede leer. Desde el sitio no se guardan la IP ni el navegador con la cuenta. La política de privacidad lo explica en `#cuenta-en-el-sitio`.
 
