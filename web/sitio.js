@@ -75,6 +75,24 @@
     });
   }
 
+  var pedidas = {};
+
+  /**
+   * Como pedir(), pero una sola vez por página: quien pida la misma ruta
+   * después recibe la misma respuesta. Así el Inicio y la barra de «Lo que
+   * sigues» comparten las novedades y el directorio. Si falla, se olvida,
+   * para que «Volver a intentar» pregunte otra vez.
+   */
+  function compartido(ruta) {
+    if (!pedidas[ruta]) {
+      pedidas[ruta] = pedir(ruta).then(null, function (e) {
+        delete pedidas[ruta];
+        throw e;
+      });
+    }
+    return pedidas[ruta];
+  }
+
   function fallo(tipo, mensaje) {
     var e = new Error(mensaje);
     e.tipo = tipo;
@@ -158,7 +176,7 @@
     cargarCifras();
   }
 
-  window.Voces = { servidor: SERVIDOR, idioma: idioma, pedir: pedir, mostrarProblema: mostrarProblema, numero: numero };
+  window.Voces = { servidor: SERVIDOR, idioma: idioma, pedir: pedir, compartido: compartido, mostrarProblema: mostrarProblema, numero: numero };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
   else iniciar();

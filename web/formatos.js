@@ -381,6 +381,68 @@
     return (seguidos.creadores || []).length + (seguidos.medios || []).length + (seguidos.canales || []).length;
   }
 
+  /** Cuántos días cuenta un video como «sin ver» en la lista de lo que sigues. */
+  var DIAS_SIN_VER = 7;
+
+  /**
+   * «Lo que sigues» en la barra del sitio: cada creador, medio o canal que
+   * la cuenta sigue, con su foto, cuándo publicó por última vez y cuántos
+   * videos suyos de la última semana todavía no abre (sin los cortos, como
+   * las tarjetas del Inicio). Primero quien publicó más reciente; quien no
+   * sale en `videos`, después y por nombre.
+   *
+   * @param seguidos   la cuenta: { creadores, medios, canales }
+   * @param directorio lo que devuelve /api/publico/directorio
+   * @param videos     lo último publicado (/api/publico/novedades)
+   * @param vistos     { videoId: true } de los que ya abrió
+   * @param ahora      ms, para saber qué es «la última semana»
+   * @return [{ tipo, id, slug, nombre, foto, ultimo (ms o null), sinVer }]
+   */
+  function loQueSigo(seguidos, directorio, videos, vistos, ahora) {
+    if (!seguidos || !directorio) return [];
+    vistos = vistos || {};
+    var desde = (ahora || Date.now()) - DIAS_SIN_VER * 86400000;
+    var lista = [];
+    (directorio.creadores || []).forEach(function (c) {
+      if (sigueA(seguidos, 'creador', c.id)) lista.push({ tipo: 'creador', id: c.id, slug: c.slug || null, nombre: c.nombre || '', foto: c.fotoUrl || null });
+    });
+    (directorio.medios || []).forEach(function (m) {
+      if (sigueA(seguidos, 'medio', m.id)) lista.push({ tipo: 'medio', id: m.id, slug: m.slug || null, nombre: m.nombre || '', foto: m.logoUrl || null });
+    });
+    canalesDelDirectorio(directorio).forEach(function (x) {
+      if (sigueA(seguidos, 'canal', x.canal.id)) lista.push({ tipo: 'canal', id: x.canal.id, slug: null, nombre: x.nombre || '', foto: x.fotoUrl || null });
+    });
+
+    var campo = { creador: 'creadorId', medio: 'medioId', canal: 'canalId' };
+    lista.forEach(function (s) {
+      s.ultimo = null;
+      s.sinVer = 0;
+      (videos || []).forEach(function (v) {
+        if (!v || v[campo[s.tipo]] !== s.id) return;
+        var cuando = Date.parse(v.publicadoEn);
+        if (isNaN(cuando)) return;
+        if (s.ultimo === null || cuando > s.ultimo) s.ultimo = cuando;
+        if (v.tipo !== 'short' && cuando >= desde && !(v.videoId && vistos[v.videoId])) s.sinVer++;
+      });
+    });
+
+    var orden = typeof Intl !== 'undefined' ? new Intl.Collator('es', { sensitivity: 'base' }) : null;
+    return lista.sort(function (a, b) {
+      if (a.ultimo !== b.ultimo) {
+        if (a.ultimo === null) return 1;
+        if (b.ultimo === null) return -1;
+        return b.ultimo - a.ultimo;
+      }
+      return orden ? orden.compare(a.nombre, b.nombre) : a.nombre.localeCompare(b.nombre);
+    });
+  }
+
+  /** El número de la insignia: hasta 99; más, «99+». Sin nada, vacío. */
+  function cuantosSinVer(n) {
+    if (!n || n < 1) return '';
+    return n > 99 ? '99+' : String(n);
+  }
+
   /**
    * A dónde volver después de entrar (?volver=…): solo una ruta de este
    * mismo sitio. Lo demás (otro dominio, «//otro.com», «javascript:») da
@@ -450,7 +512,8 @@
     etiquetaLlevaCreador: etiquetaLlevaCreador, etiquetaLlevaMedio: etiquetaLlevaMedio,
     etiquetaLlevaCanal: etiquetaLlevaCanal, etiquetaLlevaVideo: etiquetaLlevaVideo,
     etiquetasCon: etiquetasCon, filtrar: filtrar, BUSCAR_EN: BUSCAR_EN,
-    sigueA: sigueA, deQuienSigo: deQuienSigo, cuantosSigue: cuantosSigue, volverSeguro: volverSeguro
+    sigueA: sigueA, deQuienSigo: deQuienSigo, cuantosSigue: cuantosSigue, volverSeguro: volverSeguro,
+    loQueSigo: loQueSigo, cuantosSinVer: cuantosSinVer, DIAS_SIN_VER: DIAS_SIN_VER
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = publico;
   else raiz.Formatos = publico;
