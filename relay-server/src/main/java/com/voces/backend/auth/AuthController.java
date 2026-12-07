@@ -143,6 +143,11 @@ public class AuthController {
         ServicioJwt.Sesion sesion = jwt.verificar(token)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
                         "Tu sesión caducó. Vuelve a entrar."));
+        // La del sitio no se renueva aquí: saldría convertida en una sesión
+        // de la app, que sí vale en todas las rutas.
+        if (sesion.web()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Tu sesión caducó. Vuelve a entrar.");
+        }
 
         Usuario usuario = usuarios.findById(sesion.usuarioId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,

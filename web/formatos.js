@@ -353,6 +353,46 @@
     return !!v && (contiene(e.canales, v.canalId) || contiene(e.creadores, v.creadorId) || contiene(e.medios, v.medioId));
   }
 
+  // --- La cuenta en el sitio (hito 6) ---------------------------------------
+  // Lo que sigue una cuenta llega de /api/web/cuenta como { creadores, medios,
+  // canales }: la misma forma que una etiqueta, así que valen sus reglas.
+
+  /**
+   * Si la cuenta sigue a este creador, medio o canal. Un creador del
+   * directorio que en realidad es un medio se guarda como medio, como en la
+   * app: por eso un «creador» cuenta también si está en los medios.
+   */
+  function sigueA(seguidos, tipo, id) {
+    if (!seguidos || !id) return false;
+    if (tipo === 'creador') return contiene(seguidos.creadores, id) || contiene(seguidos.medios, id);
+    if (tipo === 'medio') return contiene(seguidos.medios, id);
+    if (tipo === 'canal') return contiene(seguidos.canales, id);
+    return false;
+  }
+
+  /** Si un video es de alguien que la cuenta sigue: su canal, quien lo publicó o su medio. */
+  function deQuienSigo(seguidos, video) {
+    return !!seguidos && etiquetaLlevaVideo(seguidos, video);
+  }
+
+  /** A cuántos sigue, entre creadores, medios y canales. */
+  function cuantosSigue(seguidos) {
+    if (!seguidos) return 0;
+    return (seguidos.creadores || []).length + (seguidos.medios || []).length + (seguidos.canales || []).length;
+  }
+
+  /**
+   * A dónde volver después de entrar (?volver=…): solo una ruta de este
+   * mismo sitio. Lo demás (otro dominio, «//otro.com», «javascript:») da
+   * null, para que nadie use el enlace de entrar para mandar a otra parte.
+   */
+  function volverSeguro(valor) {
+    if (typeof valor !== 'string' || valor.length > 300) return null;
+    if (!/^\/(?![\/\\])/.test(valor)) return null;
+    if (/[\u0000-\u001f\\]/.test(valor)) return null;
+    return valor;
+  }
+
   /** Las etiquetas que llevan a algo de la lista. Una sin nadie no se ofrece, como en la app. */
   function etiquetasCon(etiquetas, lista, lleva) {
     return (etiquetas || []).filter(function (e) {
@@ -409,7 +449,8 @@
     normalizar: normalizar, coincide: coincide, claseConocida: claseConocida, clasesPresentes: clasesPresentes,
     etiquetaLlevaCreador: etiquetaLlevaCreador, etiquetaLlevaMedio: etiquetaLlevaMedio,
     etiquetaLlevaCanal: etiquetaLlevaCanal, etiquetaLlevaVideo: etiquetaLlevaVideo,
-    etiquetasCon: etiquetasCon, filtrar: filtrar, BUSCAR_EN: BUSCAR_EN
+    etiquetasCon: etiquetasCon, filtrar: filtrar, BUSCAR_EN: BUSCAR_EN,
+    sigueA: sigueA, deQuienSigo: deQuienSigo, cuantosSigue: cuantosSigue, volverSeguro: volverSeguro
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = publico;
   else raiz.Formatos = publico;

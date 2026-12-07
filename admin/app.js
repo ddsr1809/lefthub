@@ -3673,7 +3673,8 @@
     const suma = (campo) => h.reduce((s, x) => s + (x[campo] || 0), 0);
     const firma = { ok: suma('firmaOk'), falta: suma('firmaFalta'), mala: suma('firmaMala') + suma('firmaRepetida'), hora: suma('firmaHora') };
     const check = { ok: suma('appCheckOk'), falta: suma('appCheckFalta'), mala: suma('appCheckMalo'), otra: suma('appCheckSinVerificar') };
-    const rechazadas = suma('rechazadas');
+    const web = { ok: suma('webOk'), falta: suma('webFalta'), mala: suma('webMalo'), otra: suma('webSinVerificar') };
+    const rechazadas = suma('rechazadas') + suma('webRechazadas');
     return `<section class="panel"><div class="panel-head"><h2>Llave de la app</h2>
         ${rechazadas ? `<span class="badge b-warn">${num(rechazadas)} rechazadas en 24 h</span>` : ''}</div>
       <div class="panel-body">
@@ -3684,6 +3685,8 @@
           'La llave va dentro de la app. Frena a scripts y bots que llaman a la API sin la app, pero alguien decidido puede sacarla del APK.', ll.firma, firma)}
         ${bloqueLlave('appCheck', 'App Check (Play Integrity)',
           'Google confirma que es la app original, instalada desde Play en un teléfono real. No se puede falsificar copiando la app. Quedan fuera los teléfonos sin servicios de Google (algunos Huawei), con root, o la app instalada por fuera de Play.', ll.appCheck, check)}
+        ${ll.web ? bloqueLlave('web', 'App Check del sitio (reCAPTCHA)',
+          'Solo para quien entra con su cuenta en vocesdeizquierda.com: seguir, videos vistos. reCAPTCHA confirma que es un navegador de verdad en el sitio, no un script. Prueba menos que Play Integrity. Leer el sitio sin cuenta no pasa por aquí. Necesita APP_CHECK_WEB_APP en el servidor.', ll.web, web) : ''}
       </div></section>`;
   }
 
@@ -4986,10 +4989,12 @@
 
         case 'modo-llave': {
           const cual = b.dataset.cual, valor = b.dataset.valor;
-          const nombre = cual === 'firma' ? 'la firma con la llave de la app' : 'App Check';
+          const nombre = cual === 'firma' ? 'la firma con la llave de la app' : cual === 'web' ? 'el App Check del sitio' : 'App Check';
           if (valor === 'exigir') {
             const ok = await confirmar('¿Exigir ' + nombre + '?',
-              'En las últimas 24 horas, ' + b.dataset.falla + ' de las peticiones no la traían bien: con esto dejarían de pasar. Las apps de versiones anteriores verán la pantalla de «actualiza la app». Si algo sale mal, vuelve a «Solo avisar» y en medio minuto todo pasa otra vez.',
+              'En las últimas 24 horas, ' + b.dataset.falla + ' de las peticiones no la traían bien: con esto dejarían de pasar. '
+                + (cual === 'web' ? 'En el sitio, quien no lo traiga no podrá entrar ni seguir a nadie (leer el sitio sigue igual).' : 'Las apps de versiones anteriores verán la pantalla de «actualiza la app».')
+                + ' Si algo sale mal, vuelve a «Solo avisar» y en medio minuto todo pasa otra vez.',
               'Exigir', true);
             if (!ok) break;
           }

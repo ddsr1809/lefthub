@@ -546,7 +546,8 @@
       quien && cuando ? ' · ' : '',
       cuando);
 
-    return h('article', { class: 'tarjeta' + (video.enVivo ? ' al-aire' : '') },
+    // data-video: cuenta.js marca «Ya lo viste» y apunta el video al abrirlo.
+    return h('article', { class: 'tarjeta' + (video.enVivo ? ' al-aire' : ''), 'data-video': video.videoId || null },
       // La miniatura también abre el video, pero para el teclado y el lector
       // de pantalla basta con el botón.
       miniatura ? h(url ? 'a' : 'div', { class: 'miniatura', href: url, tabindex: url ? '-1' : null, 'aria-hidden': 'true' },
@@ -593,7 +594,7 @@
     ].filter(Boolean).join(' · ');
     var miniatura = F.urlSegura(video.miniaturaUrl);
 
-    return h('li', null, h(url ? 'a' : 'div', { class: 'fila-video', href: url },
+    return h('li', null, h(url ? 'a' : 'div', { class: 'fila-video', href: url, 'data-video': video.videoId || null },
       miniatura ? h('img', { src: miniatura, alt: '', loading: 'lazy', decoding: 'async', width: '160', height: '90', referrerpolicy: 'no-referrer' }) : null,
       h('span', { class: 'fila-texto' },
         h('span', { class: 'fila-titulo', texto: video.titulo || '' }),
@@ -967,6 +968,15 @@
         texto ? h('p', { class: 'ficha-bio', texto: texto }) : null));
   }
 
+  /**
+   * El lugar del botón «Seguir» en una ficha. Lo llena cuenta.js, que sabe
+   * si la persona entró con su cuenta (hito 6).
+   */
+  function lugarParaSeguir(tipo, id, nombre) {
+    if (!id) return null;
+    return h('div', { class: 'seguir', 'data-seguir': tipo, 'data-seguir-id': id, 'data-seguir-nombre': nombre || null });
+  }
+
   function apartado(titulo, contenido) {
     if (!contenido) return null;
     return h('section', { class: 'bloque' }, h('h2', { texto: titulo }), contenido);
@@ -1082,6 +1092,7 @@
     var c = ficha.creador;
     ponerTitulo(c.nombre);
     zona.appendChild(cabecera(c.fotoUrl, c.nombre, c.bio));
+    agregar(zona, lugarParaSeguir('creador', c.id, c.nombre));
 
     var canales = c.canales || [];
     var deYouTube = canales.filter(function (k) { return k.plataforma === 'youtube'; });
@@ -1124,6 +1135,7 @@
     var m = ficha.medio;
     ponerTitulo(m.nombre);
     zona.appendChild(cabecera(m.logoUrl, m.nombre, m.descripcion));
+    agregar(zona, lugarParaSeguir('medio', m.id, m.nombre));
 
     if ((ficha.videos || []).length) agregar(zona, apartado(t.ultimosVideos, filasDeVideos(ficha.videos, m.nombre)));
 
@@ -1168,6 +1180,9 @@
         dueno ? t.canalDePrefijo : t.dePrefijo,
         href ? h('a', { href: href, texto: quien }) : quien) : null));
 
+    // Solo un canal de YouTube se puede seguir por sí solo, como en la app.
+    if (k && k.id && F.esDeYouTube(k)) agregar(zona, lugarParaSeguir('canal', k.id, nombre));
+
     // Arriba, los dos botones de YouTube; la ficha ya es la del canal.
     if (k) zona.appendChild(h('div', { class: 'bloque' }, bloqueCanal(k, null, 'propia')));
 
@@ -1198,7 +1213,7 @@
   function filaPanel(video, linea, enVivoAhora) {
     var url = F.urlDeVideo(video);
     var miniatura = F.urlSegura(video.miniaturaUrl);
-    return h('li', null, h(url ? 'a' : 'div', { class: 'fila-video', href: url },
+    return h('li', null, h(url ? 'a' : 'div', { class: 'fila-video', href: url, 'data-video': video.videoId || null },
       miniatura ? h('img', { src: miniatura, alt: '', loading: 'lazy', decoding: 'async', width: '160', height: '90', referrerpolicy: 'no-referrer' }) : null,
       h('span', { class: 'fila-texto' },
         enVivoAhora ? h('span', null, h('span', { class: 'insignia-vivo', texto: t.enVivo })) : null,
@@ -1286,6 +1301,16 @@
       });
     }
   }
+
+  // --- Para cuenta.js -----------------------------------------------------
+  // La página «Mi cuenta» pinta videos y fichas igual que las secciones.
+
+  window.VocesContenido = {
+    h: h,
+    vacio: vacio,
+    filasDeVideos: filasDeVideos,
+    filaDirectorio: filaDirectorio
+  };
 
   // --- Arranque -----------------------------------------------------------
 

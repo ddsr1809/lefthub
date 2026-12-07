@@ -1,6 +1,8 @@
 package com.voces.backend.config;
 
 import com.voces.backend.auth.ServicioJwt;
+import com.voces.backend.cuentaweb.CuentaWeb;
+import com.voces.backend.cuentaweb.FiltroDeLaCuentaWeb;
 import com.voces.backend.publico.SitioPublico;
 import com.voces.backend.seguridad.CifrasDeLaApp;
 import com.voces.backend.seguridad.EstadoDeSesiones;
@@ -90,6 +92,13 @@ public class SeguridadConfig {
                         .requestMatchers(HttpMethod.GET, SitioPublico.PATRON).permitAll()
                         .requestMatchers(SitioPublico.PATRON).denyAll()
 
+                        // La cuenta del sitio. Quién llama lo decide
+                        // FiltroDeLaCuentaWeb (origen y App Check), y la
+                        // sesión la exige cada ruta con un 401, que es lo que
+                        // el sitio entiende como «hay que entrar». Ver
+                        // cuentaweb/CuentaWeb.
+                        .requestMatchers(CuentaWeb.PATRON).permitAll()
+
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().denyAll()
@@ -104,6 +113,12 @@ public class SeguridadConfig {
                 // entrar y en las del sitio: no pasan ni a verificar tokens.
                 .addFilterBefore(new LimiteDePeticiones(), UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(LimiteDePeticiones.paraElSitio(), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(LimiteDePeticiones.paraLaCuentaWeb(), UsernamePasswordAuthenticationFilter.class)
+                // La cuenta del sitio: que llame el sitio y con su App Check,
+                // antes de mirar la sesión.
+                .addFilterBefore(new FiltroDeLaCuentaWeb(origenes(config.cors().publico()), appCheck,
+                                modosDeLaApp, cifrasDeLaApp),
+                        UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(new FiltroJwt(jwt, estados), UsernamePasswordAuthenticationFilter.class)
                 // Las apps que ya no se atienden no pasan de aquí, ni ninguna
                 // mientras el servidor está en mantenimiento.
@@ -121,9 +136,11 @@ public class SeguridadConfig {
     }
 
     /**
-     * Dos reglas de CORS. La del sitio va primero porque gana la primera que
-     * coincide: solo los orígenes del sitio (CORS_ORIGENES_PUBLICO), solo GET
-     * y sin credenciales, porque no hay sesión que mandar. La del panel es la
+     * Tres reglas de CORS. Las del sitio van primero porque gana la primera
+     * que coincide. La de su API pública: solo los orígenes del sitio
+     * (CORS_ORIGENES_PUBLICO), solo GET y sin credenciales, porque no hay
+     * sesión que mandar. La de su cuenta (/api/web): los mismos orígenes, con
+     * la cookie de la sesión y la cabecera de App Check. La del panel es la
      * de siempre, para el resto de /api.
      *
      * CORS no es lo que protege estas rutas (un curl no lo mira): solo evita
@@ -137,6 +154,15 @@ public class SeguridadConfig {
         delSitio.setAllowCredentials(false);
         delSitio.setMaxAge(3600L);
 
+        CorsConfiguration deLaCuenta = new CorsConfiguration();
+        deLaCuenta.setAllowedOrigins(origenes(config.cors().publico()));
+        deLaCuenta.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        deLaCuenta.setAllowedHeaders(List.of("Content-Type", VerificadorAppCheck.CABECERA));
+        // Para que el sitio sepa por qué se rechazó (origen o App Check).
+        deLaCuenta.setExposedHeaders(List.of(FiltroDeApp.CABECERA_MOTIVO));
+        deLaCuenta.setAllowCredentials(true);
+        deLaCuenta.setMaxAge(3600L);
+
         CorsConfiguration configuracion = new CorsConfiguration();
         configuracion.setAllowedOrigins(origenes(config.cors().origenes()));
         configuracion.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
@@ -147,6 +173,7 @@ public class SeguridadConfig {
 
         UrlBasedCorsConfigurationSource fuente = new UrlBasedCorsConfigurationSource();
         fuente.registerCorsConfiguration(SitioPublico.PATRON, delSitio);
+        fuente.registerCorsConfiguration(CuentaWeb.PATRON, deLaCuenta);
         fuente.registerCorsConfiguration("/api/**", configuracion);
         return fuente;
     }

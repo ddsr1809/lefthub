@@ -40,6 +40,13 @@ import java.util.stream.Collectors;
  * que ser este proyecto de Firebase, la audiencia también, y la app (sub), una
  * de APP_CHECK_APPS si se dio la lista.
  *
+ * El sitio tiene su propia app web en Firebase, con reCAPTCHA Enterprise en
+ * lugar de Play Integrity (ver cuentaweb/FiltroDeLaCuentaWeb). Sus tokens se
+ * comprueban con {@link #verificarWeb}, que solo acepta esa app; y
+ * {@link #verificar}, el de la app, no los acepta nunca, aunque
+ * APP_CHECK_APPS esté vacío. reCAPTCHA prueba mucho menos que Play
+ * Integrity: que es un navegador y no un script sencillo.
+ *
  * Si las llaves públicas de Google no se pueden bajar, el resultado es
  * SIN_VERIFICAR y la petición no se rechaza por eso: un tropiezo de Google no
  * debe dejar fuera a toda la app.
@@ -65,20 +72,33 @@ public class VerificadorAppCheck {
 
     private final String proyecto;
     private final Set<String> apps;
+    /** La app web de Firebase del sitio (APP_CHECK_WEB_APP); vacía = sin App Check en la web. */
+    private final String appWeb;
     private volatile ConfigurableJWTProcessor<SecurityContext> procesador;
     private final JWKSource<SecurityContext> fuente;
 
     @Autowired
     public VerificadorAppCheck(RelayProperties config) {
-        this(config.llaveDeApp().appCheckProyecto(), config.llaveDeApp().appCheckApps(), null);
+        this(config.llaveDeApp().appCheckProyecto(), config.llaveDeApp().appCheckApps(),
+                config.web().appCheckApp(), null);
     }
 
     /** @param fuente las llaves públicas; null = las de Google. Para las pruebas. */
-    VerificadorAppCheck(String proyecto, String apps, JWKSource<SecurityContext> fuente) {
+    public VerificadorAppCheck(String proyecto, String apps, JWKSource<SecurityContext> fuente) {
+        this(proyecto, apps, "", fuente);
+    }
+
+    /** Con la app web del sitio. Para las pruebas, como el de arriba. */
+    public VerificadorAppCheck(String proyecto, String apps, String appWeb, JWKSource<SecurityContext> fuente) {
         this.proyecto = proyecto == null ? "" : proyecto.trim();
         this.apps = apps == null ? Set.of() : Arrays.stream(apps.split(","))
                 .map(String::trim).filter(a -> !a.isEmpty()).collect(Collectors.toUnmodifiableSet());
+        this.appWeb = appWeb == null ? "" : appWeb.trim();
         this.fuente = fuente;
+        if (!this.appWeb.isEmpty() && this.apps.contains(this.appWeb)) {
+            throw new IllegalStateException("APP_CHECK_WEB_APP no va en APP_CHECK_APPS: "
+                    + "un token del sitio no debe servir en las rutas de la app.");
+        }
         if (!this.proyecto.isEmpty() && !this.proyecto.matches("\\d+")) {
             throw new IllegalStateException("APP_CHECK_PROYECTO es el NÚMERO del proyecto de Firebase "
                     + "(project_number en google-services.json), no su nombre.");
@@ -93,6 +113,11 @@ public class VerificadorAppCheck {
 
     public boolean configurado() {
         return !proyecto.isEmpty();
+    }
+
+    /** Si se puede comprobar el App Check del sitio: hace falta el proyecto y su app web. */
+    public boolean webConfigurado() {
+        return configurado() && !appWeb.isEmpty();
     }
 
     /**
@@ -126,13 +151,28 @@ public class VerificadorAppCheck {
         }
     }
 
+    /** El token de la app: de una de APP_CHECK_APPS (o del proyecto), nunca del sitio. */
     public Resultado verificar(String token) {
+        return verificar(token, false);
+    }
+
+    /** El token del sitio: solo de su app web (APP_CHECK_WEB_APP). */
+    public Resultado verificarWeb(String token) {
+        if (token == null || token.isBlank()) return Resultado.FALTA;
+        if (!webConfigurado()) return Resultado.SIN_VERIFICAR;
+        return verificar(token, true);
+    }
+
+    private Resultado verificar(String token, boolean delSitio) {
         if (token == null || token.isBlank()) return Resultado.FALTA;
         if (!configurado()) return Resultado.SIN_VERIFICAR;
         try {
             JWTClaimsSet claims = procesador().process(token.trim(), null);
-            if (!apps.isEmpty() && !apps.contains(claims.getSubject())) {
-                log.debug("Token de App Check de una app no permitida: {}", claims.getSubject());
+            String app = claims.getSubject();
+            boolean esDelSitio = !appWeb.isEmpty() && appWeb.equals(app);
+            boolean permitida = delSitio ? esDelSitio : !esDelSitio && (apps.isEmpty() || apps.contains(app));
+            if (!permitida) {
+                log.debug("Token de App Check de una app no permitida: {}", app);
                 return Resultado.MALO;
             }
             return Resultado.OK;

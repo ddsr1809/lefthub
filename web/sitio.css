@@ -170,6 +170,24 @@ a { color: var(--enlace); text-underline-offset: 0.18em; }
   color: var(--acento-texto);
 }
 .ajuste[aria-pressed="true"]::before { content: "✓ "; }
+
+/* «Mi cuenta» (hito 6): un enlace con forma de botón, junto a los ajustes. */
+.cuenta-enlace {
+  display: inline-flex;
+  align-items: center;
+  min-height: 3rem;
+  padding: 0.5rem 1rem;
+  border: 2px solid var(--borde);
+  border-radius: 999px;
+  background: var(--superficie);
+  color: var(--texto);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+}
+.cuenta-enlace:hover { border-color: var(--suave); }
+.cuenta-enlace[aria-current="page"] { border-color: var(--acento); }
 .idioma {
   display: inline-flex;
   align-items: center;
@@ -705,9 +723,14 @@ a { color: var(--enlace); text-underline-offset: 0.18em; }
   }
   .menu-app { display: none; }
   .columna { border-left: 0; }
-  /* Arriba: logo e idioma en un renglón y los ajustes en el siguiente. */
+  /* Arriba: logo e idioma en un renglón; abajo los ajustes y «Mi cuenta»
+     (el ::after es el salto de renglón). En casi todos los teléfonos «Mi
+     cuenta» no cabe junto a los ajustes con la letra de 19 px y baja a un
+     tercer renglón: mejor eso que achicar los botones. */
   .idioma { order: 2; }
-  .ajustes { order: 3; flex-basis: 100%; }
+  .arriba::after { content: ""; order: 3; flex-basis: 100%; height: 0; }
+  .ajustes { order: 4; }
+  .cuenta-enlace { order: 5; }
   /* Que la barra no tape el final de la página. */
   .columna { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
   .arriba { padding-block: 0.6rem; gap: 0.5rem 0.75rem; }
@@ -725,7 +748,64 @@ a { color: var(--enlace); text-underline-offset: 0.18em; }
   .cifras > div { padding: 1rem 1.1rem; }
 }
 
+/* --- La cuenta (hito 6, cuenta.js) -------------------------------------- */
+/* «Seguir» en las fichas: dice qué pasa al pulsarlo y si ya se sigue, con
+   palabras y una palomita, no solo con el color. */
+.seguir { margin-top: 1.25rem; }
+.seguir:empty { display: none; }
+.seguir .boton[aria-pressed="true"] {
+  border: 2px solid var(--acento);
+  background: var(--superficie-alta);
+  color: var(--texto);
+}
+.seguir .boton[aria-pressed="true"]::before { content: "✓ "; }
+.seguir .boton[aria-busy="true"] { opacity: 0.7; cursor: progress; }
+.seguir-nota { margin-top: 0.5rem; color: var(--suave); font-size: 0.9375rem; max-width: 36em; }
+.seguir-nota[data-tipo="problema"] { color: var(--texto); font-weight: 700; }
+
+/* «Ya lo viste» en las tarjetas y filas de videos. */
+.visto {
+  display: inline-block;
+  margin-bottom: 0.25rem;
+  padding: 0.1rem 0.6rem;
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+  background: var(--superficie-alta);
+  color: var(--texto);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.fila-texto .visto { align-self: flex-start; }
+
+/* La página «Mi cuenta». */
+.cuenta-entrar {
+  max-width: 40rem;
+  padding: 1.5rem 1.6rem 1.75rem;
+  border: 1px solid var(--borde);
+  border-radius: 1rem;
+  background: var(--superficie);
+}
+.cuenta-entrar p { max-width: 36em; }
+.cuenta-entrar p + p { margin-top: 0.75rem; }
+.boton-google { margin-top: 1.25rem; min-height: 3rem; }
+.cuenta-letra-chica { margin-top: 1.25rem; color: var(--suave); font-size: 0.9375rem; }
+.cuenta-quien { font-size: 1.125rem; overflow-wrap: anywhere; }
+.cuenta-grupo { margin: 1.25rem 0 0.6rem; font-size: 1.125rem; }
+.cuenta-grupo:first-child { margin-top: 0; }
+.cuenta-acciones { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1rem; }
+.cuenta-aviso {
+  max-width: 40rem;
+  margin-top: 1rem;
+  padding: 1rem 1.25rem;
+  border-left: 4px solid var(--acento);
+  border-radius: 0.5rem;
+  background: var(--superficie);
+}
+.cuenta-peligro { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--borde); max-width: 40rem; }
+.cuenta-peligro p { color: var(--suave); }
+.cuenta-peligro .boton { margin-top: 0.75rem; }
+
 @media print {
-  .menu, .ajustes, .saltar, .aviso-pruebas { display: none; }
+  .menu, .ajustes, .cuenta-enlace, .seguir, .saltar, .aviso-pruebas { display: none; }
   .cuerpo { display: block; }
 }
