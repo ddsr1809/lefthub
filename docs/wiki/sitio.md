@@ -2,9 +2,9 @@
 
 # Sitio vocesdeizquierda.com
 
-El sitio muestra en la web lo que tiene la app: Novedades, En vivo, Lo más visto y el Directorio. No pide cuenta y no reproduce videos: cada video abre YouTube. Lee la API pública del servidor (`/api/publico/**`, ver [Seguridad](seguridad.md#api-pública-del-sitio)). Son archivos estáticos en `web/`, en HTML y JS sin framework, igual que el panel.
+El sitio muestra en la web lo que tiene la app: Novedades, En vivo, Lo más visto y el Directorio. Para leerlo no hace falta cuenta, y no reproduce videos: cada video abre YouTube. Quien quiera puede entrar con su cuenta de Google (la misma de la app) para seguir a creadores desde el sitio (hito 6, ver [Cuentas en el sitio](#cuentas-en-el-sitio-hito-6)). Lee la API pública del servidor (`/api/publico/**`, ver [Seguridad](seguridad.md#api-pública-del-sitio)). Son archivos estáticos en `web/`, en HTML y JS sin framework, igual que el panel.
 
-Se construye por hitos según el plan del dashboard. Hito 2 (esqueleto): menú, páginas, ajustes de lectura, idiomas y las cifras del Inicio. Hito 3 (contenido): las cuatro secciones con datos y las fichas de creador, medio y canal. Hito 4 (dashboard): las tarjetas del Inicio, los filtros por tipo de cuenta y por tema, y la búsqueda. Hito 5 (compartir y Google): direcciones propias para creadores y medios, vista previa al compartir, mapa del sitio y Search Console.
+Se construye por hitos según el plan del dashboard. Hito 2 (esqueleto): menú, páginas, ajustes de lectura, idiomas y las cifras del Inicio. Hito 3 (contenido): las cuatro secciones con datos y las fichas de creador, medio y canal. Hito 4 (dashboard): las tarjetas del Inicio, los filtros por tipo de cuenta y por tema, y la búsqueda. Hito 5 (compartir y Google): direcciones propias para creadores y medios, vista previa al compartir, mapa del sitio y Search Console. Hito 6 (cuentas): entrar con Google, seguir desde las fichas, «Ya lo viste» y la página «Mi cuenta».
 
 ## Páginas
 
@@ -18,6 +18,7 @@ Se construye por hitos según el plan del dashboard. Hito 2 (esqueleto): menú, 
 | `/creador/<nombre>` | `/en/creator/<nombre>` | Ficha de un creador: canal principal, últimos videos, otros canales, redes y medios. La arma el servidor con su vista previa (ver abajo). `/creador/?id=…` sigue sirviendo y cambia la barra a la dirección propia |
 | `/medio/<nombre>` | `/en/outlet/<nombre>` | Ficha de un medio: últimos videos, sus creadores y sus canales. Igual que la de creador |
 | `/canal/?id=…` | `/en/channel/?id=…` | Ficha de un canal de YouTube: de quién es, últimos videos y quién sale en él |
+| `/mi-cuenta/` | `/en/my-account/` | Entrar con Google; con la sesión abierta: lo nuevo de quien sigue, a quién sigue, salir y borrar la cuenta. `noindex`, fuera del mapa del sitio. Ver [Cuentas en el sitio](#cuentas-en-el-sitio-hito-6) |
 | `/la-app/` | `/en/the-app/` | La presentación de la app, que antes estaba en `/` |
 | `/privacidad/`, `/condiciones/`, `/contacto/` | `/en/privacy/`, `/en/terms/`, `/en/contact/` | Sin cambio: Google Play enlaza la política de privacidad |
 | `/app-ads.txt` | | Sin cambio, en la raíz: lo lee AdMob |
@@ -33,6 +34,7 @@ Se construye por hitos según el plan del dashboard. Hito 2 (esqueleto): menú, 
 | `sitio.js` | Elige el servidor según el dominio, pide `/api/publico/…` (`Voces.pedir`) y muestra los problemas con un botón para reintentar. Pinta las cifras del Inicio |
 | `contenido.js` | Llena las secciones, las fichas y las tarjetas del Inicio. Cada página dice cuál es con `data-seccion` en su `<main>` y deja un `data-contenido` vacío; el Inicio deja uno por tarjeta (`data-panel`) |
 | `formatos.js` | Las frases de la app en español e inglés: vistas («1.2 mil vistas»), duración («Dura 13 min»), «hace 2 horas», grupos por tipo de cuenta, los canales del directorio y los enlaces de YouTube. También las reglas de los filtros y la búsqueda (`filtrar`, `coincide`). Sin pantalla ni red: `make sitio-test` (o `node web/formatos.test.js`) |
+| `cuenta.js` | La cuenta (hito 6): «Mi cuenta», el botón «Seguir» en el lugar que deja `contenido.js` en cada ficha (`data-seguir`), «Ya lo viste» en los videos (`data-video`) y apuntar un video al abrirlo. Habla con `/api/web` con la cookie de la sesión y el token de App Check. Arriba lleva la configuración: el client_id de Google y la app web de Firebase con su llave de reCAPTCHA |
 | `idioma.js` | Manda las páginas en español a su versión en inglés si el navegador no está en español (`data-en` en cada página) |
 | `estilos.css` | Presentación de la app y documentos legales |
 
@@ -57,6 +59,37 @@ Se construye por hitos según el plan del dashboard. Hito 2 (esqueleto): menú, 
 **Google Play en cada página.** En la computadora va en el menú. En el teléfono el menú es la barra de abajo, así que cada sección y cada ficha termina con el bloque de la app (`.solo-telefono`).
 
 **Diseño para el público mayor.** Letra base de 19 px y 22 px con «Letra grande». Contraste de 7:1 o más en el texto. Objetivos de 48 px o más. En el teléfono, el menú pasa a una barra fija abajo, con palabras y sin iconos, igual que la app.
+
+## Cuentas en el sitio (hito 6)
+
+Quien entra con Google en «Mi cuenta» usa **la misma cuenta que la app** (la de ese correo de Google). Ve a quién sigue, sigue o deja de seguir desde las fichas, y los videos que ya abrió llevan «✓ Ya lo viste». A quien siga desde el sitio, la app le avisa: la app se suscribe a los temas de FCM al leer el perfil, la próxima vez que se abra. Si esa persona usa la app como invitada (sin «Guardar con Google»), al entrar en el sitio se crea una cuenta nueva; cuando en la app toque «Guardar con Google» con ese correo, la app se pasa a esa cuenta y suma lo que tenía, como al cambiar de teléfono. La página se lo explica la primera vez.
+
+**Qué carga y qué guarda.** Quien solo lee el sitio no carga nada de Google ni de reCAPTCHA: `cuenta.js` solo los pide en «Mi cuenta» o si el navegador ya entró (marca `voces.cuenta` en `localStorage`). La sesión va en una cookie `HttpOnly` que pone el servidor: el JavaScript del sitio no la puede leer. Desde el sitio no se guardan la IP ni el navegador con la cuenta. La política de privacidad lo explica en `#cuenta-en-el-sitio`.
+
+**Cómo funciona por dentro** (detalle en [Seguridad](seguridad.md#cuenta-en-el-sitio)):
+
+- El botón es el de Google Identity Services, con el mismo `GOOGLE_CLIENT_ID` del panel y de la app. Su token va a `POST /api/web/entrar`, que busca la cuenta por el `sub` de Google o la crea, y contesta con la cookie `voces_web` (30 días, `Path=/api/web`, `SameSite=Strict`).
+- Cada petición a `/api/web` lleva el token de **App Check** de la app web de Firebase, con reCAPTCHA Enterprise (invisible: no pide resolver nada). El panel decide en *Apps → Llave de la app → App Check del sitio* si se apaga, solo se avisa o se exige.
+- Al abrir un video, `cuenta.js` lo apunta con `PUT /api/web/vistos/{id}`. Como la página se va a YouTube, también lo guarda en el navegador (`voces.vistos`) hasta que el servidor contesta; lo que no llegó se manda con `POST /api/web/vistos` en la siguiente página.
+- «Borrar mi cuenta» (`DELETE /api/web/cuenta`) la borra completa, también en la app, igual que desde la app.
+
+### Ponerlo en marcha (una vez)
+
+Hasta completar esto, el sitio no manda App Check: deja **App Check del sitio** en «Apagado» o «Solo avisar».
+
+1. **Orígenes de Google.** [Google Cloud](https://console.cloud.google.com/apis/credentials) → proyecto `445243795956` → *Credenciales* → el cliente OAuth **web** (`445243795956-jso91c84…`) → *Orígenes autorizados de JavaScript*: agrega `https://vocesdeizquierda.com`, `https://www.vocesdeizquierda.com`, `https://testweb.vocesdeizquierda.com`, y para probar en local `http://localhost` y `http://localhost:5173`. Sin esto, el botón de Google dice que el origen no está permitido.
+2. **App web en Firebase.** [Firebase](https://console.firebase.google.com) → proyecto `vocesdeizquierda-app` (`1025901070678`) → ⚙ *Configuración del proyecto* → *Tus apps* → *Agregar app* → Web (nómbrala «Sitio», sin Hosting). Copia `apiKey` y `appId` (`1:1025901070678:web:…`). El código que muestra Firebase no se pega en ningún lado, y **no** se usa `getAnalytics`: el sitio no mide visitas.
+3. **Llave de reCAPTCHA Enterprise.** Google Cloud del proyecto de Firebase (`vocesdeizquierda-app`, no el `445243795956`) → busca «reCAPTCHA» arriba y abre **Fraud Defense** (*Página del producto · Seguridad*; no las fichas de Marketplace), activa la API si lo pide → *Crear clave* → nombre `Sitio`, tipo **Web**, dominios `vocesdeizquierda.com`, `www.vocesdeizquierda.com` y `testweb.vocesdeizquierda.com`, **sin** desafío de casilla. No pongas `localhost`: en local se usa un token de depuración (abajo). Copia la clave del sitio.
+4. **Registrar en App Check.** Firebase → *App Check* → *Apps* → la app web «Sitio» → **reCAPTCHA Enterprise** → pega la clave del sitio. Deja el umbral en 0.5. Como con Android, **no** pulses «Aplicar» en las tarjetas de productos de Firebase: lo comprueba nuestro servidor.
+5. **`web/cuenta.js`** ya trae `FIREBASE.apiKey`, `FIREBASE.appId` (`1:1025901070678:web:3bffd0e36e68d8fe4b6ef7`) y `RECAPTCHA_ENTERPRISE` (la llave «Sitio», `6Lf6RkEu…`). Son públicos por diseño. Es la misma configuración para testing y producción; si un día se cambia la llave o la app, se cambian ahí.
+6. **Servidor:** en el `.env` de testing y de producción, `APP_CHECK_WEB_APP=1:1025901070678:web:3bffd0e36e68d8fe4b6ef7`. No lo pongas en `APP_CHECK_APPS`: el servidor no arranca si está en los dos, para que un token del sitio nunca sirva en las rutas de la app. Revisa que `CORS_ORIGENES_PUBLICO` tenga los orígenes del sitio: ahora también deciden quién puede usar `/api/web`.
+7. **Panel → Apps → Llave de la app → App Check del sitio:** «Solo avisar» unos días. Cuando casi todas salgan «Bien», «Exigir».
+
+reCAPTCHA Enterprise da 10 000 evaluaciones al mes sin costo. App Check pide una al entrar y otra más o menos cada hora mientras la página sigue abierta con la sesión, y solo para quien entró con su cuenta.
+
+**Probar en local.** Con `./local.sh` (su `.env.local` trae `WEB_COOKIE_SEGURA=false`, porque en local el servidor habla `http`) y `python3 scripts/sitio-local.py`, abre `http://localhost:5173/mi-cuenta/`. El sitio en `localhost:5173` y el servidor en `localhost:8080` son el mismo sitio para el navegador, así que la cookie viaja. Si llenaste el paso 5, la consola del navegador escribe un token de depuración de App Check: dalo de alta en Firebase → *App Check* → la app «Sitio» → ⋮ → *Administrar tokens de depuración*.
+
+**Al desplegar el hito 6.** Primero el servidor (trae `/api/web` y los cambios del panel), después el sitio; el pipeline ya los lleva en ese orden. Antes, agrega `APP_CHECK_WEB_APP` al `.env` de cada ambiente si ya tienes el paso 2; sin ella, la cuenta del sitio funciona y el App Check del sitio sale «Sin configurar en el servidor».
 
 ## Ambientes
 

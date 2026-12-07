@@ -241,4 +241,41 @@ prueba('dónde se busca en el directorio', () => {
   assert.ok(F.coincide(F.BUSCAR_EN.canal({ nombre: 'Juan TV', dueno: '', canal: { handle: '@juantv' } }), '@juantv'));
 });
 
+prueba('a quién sigue la cuenta del sitio', () => {
+  const seguidos = { creadores: ['ana'], medios: ['once'], canales: ['k9'] };
+  assert.ok(F.sigueA(seguidos, 'creador', 'ana'));
+  assert.ok(F.sigueA(seguidos, 'medio', 'once'));
+  assert.ok(F.sigueA(seguidos, 'creador', 'once'), 'un medio seguido como creador, como en la app');
+  assert.ok(!F.sigueA(seguidos, 'medio', 'ana'));
+  assert.ok(F.sigueA(seguidos, 'canal', 'k9'));
+  assert.ok(!F.sigueA(seguidos, 'canal', 'ana'));
+  assert.ok(!F.sigueA(null, 'creador', 'ana'));
+  assert.ok(!F.sigueA(seguidos, 'otra', 'ana'));
+  assert.strictEqual(F.cuantosSigue(seguidos), 3);
+  assert.strictEqual(F.cuantosSigue({ creadores: [] }), 0);
+  assert.strictEqual(F.cuantosSigue(null), 0);
+});
+
+prueba('los videos de quien sigue: por su canal, quien lo publicó o su medio', () => {
+  const seguidos = { creadores: ['ana'], medios: ['once'], canales: ['k9'] };
+  assert.ok(F.deQuienSigo(seguidos, { creadorId: 'ana', canalId: 'k1' }));
+  assert.ok(F.deQuienSigo(seguidos, { medioId: 'once', canalId: 'k2' }));
+  assert.ok(F.deQuienSigo(seguidos, { creadorId: 'luis', canalId: 'k9' }));
+  assert.ok(!F.deQuienSigo(seguidos, { creadorId: 'luis', canalId: 'k1' }));
+  assert.ok(!F.deQuienSigo(null, { creadorId: 'ana' }));
+});
+
+prueba('después de entrar solo se vuelve a una página de este sitio', () => {
+  assert.strictEqual(F.volverSeguro('/creador/ana-lopez'), '/creador/ana-lopez');
+  assert.strictEqual(F.volverSeguro('/canal/?id=123#videos'), '/canal/?id=123#videos');
+  assert.strictEqual(F.volverSeguro('/'), '/');
+  assert.strictEqual(F.volverSeguro('//otro.com/'), null);
+  assert.strictEqual(F.volverSeguro('/\\otro.com'), null);
+  assert.strictEqual(F.volverSeguro('https://otro.com/'), null);
+  assert.strictEqual(F.volverSeguro('javascript:alert(1)'), null);
+  assert.strictEqual(F.volverSeguro('/a\nb'), null);
+  assert.strictEqual(F.volverSeguro(''), null);
+  assert.strictEqual(F.volverSeguro(null), null);
+});
+
 console.log('formatos.js: ' + pasaron + ' pruebas pasaron.');

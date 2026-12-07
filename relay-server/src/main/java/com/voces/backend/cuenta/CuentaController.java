@@ -26,19 +26,19 @@ public class CuentaController {
     private final Repositorios.Usuarios usuarios;
     private final Repositorios.Publicaciones publicaciones;
     private final Repositorios.Reportes reportes;
-    private final AppleService apple;
     private final EstadoDeSesiones estados;
+    private final BorradoDeCuenta borrado;
 
     public CuentaController(Repositorios.Usuarios usuarios,
                             Repositorios.Publicaciones publicaciones,
                             Repositorios.Reportes reportes,
-                            AppleService apple,
-                            EstadoDeSesiones estados) {
+                            EstadoDeSesiones estados,
+                            BorradoDeCuenta borrado) {
         this.usuarios = usuarios;
         this.publicaciones = publicaciones;
         this.reportes = reportes;
-        this.apple = apple;
         this.estados = estados;
+        this.borrado = borrado;
     }
 
     /**
@@ -101,45 +101,10 @@ public class CuentaController {
         return Dtos.RespuestaSimple.de("Gracias. Vamos a revisar ese enlace.");
     }
 
-    /**
-     * Borrado completo: revoca el vínculo con Apple si lo hay y elimina al
-     * usuario. Es irreversible y no pasa por soporte, como exige la Guideline
-     * 5.1.1(v). No es una desactivación ni una pausa.
-     *
-     * Los favoritos se van en cascada por la clave foránea; los reportes
-     * quedan anónimos porque su referencia es ON DELETE SET NULL, así el
-     * historial de moderación no se pierde al borrar una cuenta.
-     */
+    /** Borrado completo de la cuenta. Ver BorradoDeCuenta. */
     @DeleteMapping("/cuenta")
-    @Transactional
     public Dtos.RespuestaSimple borrarCuenta() {
-        UUID uid = Sesion.exigir();
-
-        Usuario usuario = usuarios.findById(uid)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "Esa cuenta ya no existe."));
-
-        if (usuario.getAppleRefresh() != null && !usuario.getAppleRefresh().isBlank()) {
-            try {
-                apple.revocar(usuario.getAppleRefresh());
-                log.info("Vínculo con Apple revocado para {}", uid);
-            } catch (Exception e) {
-                // Si Apple falla seguimos adelante: dejar la cuenta a medio
-                // borrar sería peor para el usuario. Queda registrado para
-                // reintentarlo desde el panel.
-                log.error("Revocación en Apple fallida para {}", uid, e);
-
-                Reporte incidencia = new Reporte();
-                incidencia.setMotivo("apple_revoke_failed");
-                incidencia.setDetalle(recortar(e.getMessage(), 300));
-                reportes.save(incidencia);
-            }
-        }
-
-        usuarios.delete(usuario);
-        estados.olvidar(uid);
-        log.info("Cuenta {} eliminada por completo", uid);
-
+        borrado.borrar(Sesion.exigir());
         return Dtos.RespuestaSimple.de("Cuenta borrada.");
     }
 

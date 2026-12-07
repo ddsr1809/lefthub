@@ -32,6 +32,11 @@ import java.util.UUID;
  * una vez por semana, y obligarles a volver a entrar cada hora seria un
  * despropósito. Las del panel duran lo que se elige al entrar (hasta un año).
  *
+ * Las sesiones del sitio (cuentaweb/CuentaWeb) son tokens de este mismo tipo
+ * con el claim 'web'. Solo sirven en /api/web, viajan en una cookie y nunca
+ * llevan el rol de administrador: FiltroJwt no las acepta en ninguna otra
+ * ruta ni en la cabecera Authorization, y /api/auth/renovar no las renueva.
+ *
  * Que un token sea valido no basta para entrar: FiltroJwt comprueba ademas en
  * la base (seguridad/EstadoDeSesiones) que la cuenta sigue existiendo, que
  * nadie cerró sus sesiones despues de emitirlo, y que sigue siendo
@@ -99,18 +104,37 @@ public class ServicioJwt {
      *                    de administrador (ver diasDeSesion)
      */
     public String emitir(Usuario usuario, boolean admin, Integer diasPedidos) {
-        Instant ahora = Instant.now();
         boolean conRol = admin && usuario.isEsAdmin();
-        Instant expira = ahora.plus(diasDeSesion(conRol, diasPedidos, config.jwt().diasValidez()), ChronoUnit.DAYS);
+        return firmar(usuario, conRol, false, diasDeSesion(conRol, diasPedidos, config.jwt().diasValidez()));
+    }
 
-        JWTClaimsSet claims = new JWTClaimsSet.Builder()
+    /**
+     * La sesión del sitio: dura lo mismo que la de la app y nunca lleva el
+     * rol de administrador, aunque la cuenta lo tenga. El panel se entra por
+     * el panel.
+     */
+    public String emitirWeb(Usuario usuario) {
+        return firmar(usuario, false, true, diasDeSesionWeb());
+    }
+
+    /** Los días que dura una sesión del sitio; la cookie dura lo mismo. */
+    public long diasDeSesionWeb() {
+        return config.jwt().diasValidez();
+    }
+
+    private String firmar(Usuario usuario, boolean conRol, boolean web, long dias) {
+        Instant ahora = Instant.now();
+        Instant expira = ahora.plus(dias, ChronoUnit.DAYS);
+
+        JWTClaimsSet.Builder datos = new JWTClaimsSet.Builder()
                 .subject(usuario.getId().toString())
                 .issuer(config.jwt().emisor())
                 .issueTime(Date.from(ahora))
                 .expirationTime(Date.from(expira))
                 .claim("adm", conRol)
-                .claim("prv", usuario.getProveedor())
-                .build();
+                .claim("prv", usuario.getProveedor());
+        if (web) datos.claim("web", true);
+        JWTClaimsSet claims = datos.build();
 
         try {
             SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claims);
@@ -126,8 +150,15 @@ public class ServicioJwt {
      *
      * @param emitido cuándo se emitió (claim iat, con precisión de segundos),
      *                para saber si es anterior a un "cerrar sesiones".
+     * @param web     si es una sesión del sitio (claim 'web'): solo vale en
+     *                /api/web, y nunca como administrador.
      */
-    public record Sesion(UUID usuarioId, boolean esAdmin, String proveedor, Instant emitido) {}
+    public record Sesion(UUID usuarioId, boolean esAdmin, String proveedor, Instant emitido, boolean web) {
+
+        public Sesion(UUID usuarioId, boolean esAdmin, String proveedor, Instant emitido) {
+            this(usuarioId, esAdmin, proveedor, emitido, false);
+        }
+    }
 
     /**
      * Verifica firma y caducidad. Devuelve vacio ante cualquier problema en
@@ -158,11 +189,15 @@ public class ServicioJwt {
                 return Optional.empty();
             }
 
+            boolean web = Boolean.TRUE.equals(claims.getClaim("web"));
             return Optional.of(new Sesion(
                     UUID.fromString(claims.getSubject()),
-                    Boolean.TRUE.equals(claims.getClaim("adm")),
+                    // Una sesión del sitio nunca es de administrador, diga
+                    // lo que diga el token.
+                    !web && Boolean.TRUE.equals(claims.getClaim("adm")),
                     String.valueOf(claims.getClaim("prv")),
-                    emitido.toInstant()
+                    emitido.toInstant(),
+                    web
             ));
 
         } catch (Exception e) {

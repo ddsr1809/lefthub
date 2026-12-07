@@ -1,5 +1,6 @@
 package com.voces.backend.seguridad;
 
+import com.voces.backend.cuentaweb.CuentaWeb;
 import com.voces.backend.publico.SitioPublico;
 import com.voces.backend.version.VersionDeApp;
 import com.voces.backend.seguridad.ModosDeLaApp.Modo;
@@ -37,6 +38,8 @@ import java.util.List;
  *       públicas que se pintan en un img).</li>
  *   <li>/api/publico: la API de solo lectura del sitio, que lee cualquier
  *       navegador (ver publico/SitioPublico).</li>
+ *   <li>/api/web: la cuenta en el sitio, que comprueba lo suyo con
+ *       cuentaweb/FiltroDeLaCuentaWeb (origen y App Check con reCAPTCHA).</li>
  * </ul>
  *
  * <h2>Al rechazar</h2>
@@ -54,7 +57,7 @@ public class FiltroDeApp extends OncePerRequestFilter {
 
     static final List<String> EXENTAS = List.of(
             "/api/admin/", "/api/auth/google", "/api/auth/apple", "/api/servidor", "/api/fotos/",
-            SitioPublico.PREFIJO);
+            SitioPublico.PREFIJO, CuentaWeb.PREFIJO);
 
     private final FirmaDeApp firma;
     private final VerificadorAppCheck appCheck;
