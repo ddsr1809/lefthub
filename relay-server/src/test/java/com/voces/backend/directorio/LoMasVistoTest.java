@@ -77,6 +77,7 @@ class LoMasVistoTest {
         Publicacion p = new Publicacion();
         p.setVideoId("abc");
         p.setVistas(1234L);
+        p.setCifrasEn(Instant.now().minusSeconds(600));
         p.setDuracion("PT12M34S");
 
         Dtos.PublicacionDto dto = Dtos.PublicacionDto.de(p, "Alguien", null);
@@ -91,6 +92,13 @@ class LoMasVistoTest {
         Dtos.PublicacionDto d = Dtos.PublicacionDto.de(directo, "Alguien", null);
         assertNull(d.vistas(), "sin pedir todavía");
         assertNull(d.duracionSegundos(), "un directo no tiene duración");
+
+        // Reglas de la API de YouTube: vistas de más de 30 días no se enseñan.
+        Publicacion viejo = new Publicacion();
+        viejo.setVideoId("viejo");
+        viejo.setVistas(900L);
+        viejo.setCifrasEn(Instant.now().minus(java.time.Duration.ofDays(31)));
+        assertNull(Dtos.PublicacionDto.de(viejo, "Alguien", null).vistas(), "cifras de hace más de 30 días");
     }
 
     private static Creador creador(boolean activo) {
