@@ -249,6 +249,61 @@ a { color: var(--enlace); text-underline-offset: 0.18em; }
 }
 .menu .menu-app a.enlace-app:hover { background: none; }
 
+/* --- «Lo que sigues»: con la sesión abierta, debajo de las secciones
+   (cuenta.js). Más compacta que las secciones: es una lista de nombres. -- */
+.menu-seguidos {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--borde);
+}
+.menu-seguidos h2 {
+  margin: 0 0 0.6rem 0.4rem;
+  color: var(--suave);
+  font-size: 0.875rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.menu .menu-seguidos ul { gap: 0.15rem; grid-template-columns: minmax(0, 1fr); }
+.menu .menu-seguidos li { min-width: 0; }
+.menu .menu-seguidos a {
+  gap: 0.7rem;
+  min-height: 3rem;
+  padding: 0.35rem 0.6rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.menu-seguidos-nombre {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Los videos de la última semana que todavía no abre. */
+.insignia-sin-ver {
+  flex-shrink: 0;
+  min-width: 1.6rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: var(--acento);
+  color: var(--acento-texto);
+  font-size: 0.875rem;
+  font-weight: 800;
+  line-height: 1.4;
+  text-align: center;
+}
+.menu a[aria-current="page"] .insignia-sin-ver { background: var(--acento-texto); color: var(--acento); }
+.menu-seguidos-nota { margin: 0 0.4rem 0.5rem; color: var(--suave); font-size: 0.9375rem; line-height: 1.45; }
+.menu .menu-seguidos a.menu-seguidos-mas {
+  min-height: 3rem;
+  padding: 0.25rem 0.4rem;
+  color: var(--enlace);
+  text-decoration: underline;
+}
+.menu .menu-seguidos a.menu-seguidos-mas:hover { background: none; }
+.avatar.chico { width: 2.25rem; height: 2.25rem; font-size: 0.8125rem; }
+
 .columna { min-width: 0; display: flex; flex-direction: column; border-left: 1px solid var(--borde); }
 .principal {
   flex: 1;
@@ -474,6 +529,10 @@ a { color: var(--enlace); text-underline-offset: 0.18em; }
    Por dentro, dos columnas si caben. */
 .panel.en-vivo { grid-column: 1 / -1; border: 2px solid var(--vivo); }
 .panel.en-vivo .filas-video { max-width: none; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); }
+/* Con la sesión abierta, «Lo nuevo de quien sigues» va antes que todas
+   (cuenta.js), también a todo lo ancho y con el color de la marca. */
+.panel.para-ti { grid-column: 1 / -1; border: 2px solid var(--acento); }
+.panel.para-ti .filas-video { max-width: none; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); }
 .panel > h2 { margin-bottom: 1rem; font-size: clamp(1.25rem, 2.6vw, 1.5rem); font-weight: 800; line-height: 1.2; }
 .panel-contenido { min-height: 5rem; }
 .panel .filas-video { gap: 0.5rem; }
@@ -722,6 +781,9 @@ a { color: var(--enlace); text-underline-offset: 0.18em; }
     hyphens: none;
   }
   .menu-app { display: none; }
+  /* En la barra de abajo no cabe la lista: en el teléfono la cubre la
+     tarjeta «Lo nuevo de quien sigues» del Inicio. */
+  .menu-seguidos { display: none; }
   .columna { border-left: 0; }
   /* Arriba: logo e idioma en un renglón; abajo los ajustes y «Mi cuenta»
      (el ::after es el salto de renglón). En casi todos los teléfonos «Mi

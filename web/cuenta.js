@@ -5,6 +5,9 @@
 // Lo que hace en cada página:
 //   - «Mi cuenta» (data-cuenta): el botón de Google o, con la sesión abierta,
 //     lo nuevo de quien sigue, a quién sigue, salir y borrar la cuenta.
+//   - Con la sesión abierta, en cualquier página: «Lo que sigues» en la barra
+//     de la izquierda (en la computadora) y, en el Inicio, la tarjeta «Lo
+//     nuevo de quien sigues» arriba de todas.
 //   - Fichas: llena el lugar que deja contenido.js (data-seguir) con el
 //     botón «Seguir». Sin sesión, el botón lleva a «Mi cuenta» y vuelve.
 //   - Videos (data-video): «Ya lo viste» y, al abrir uno, lo apunta.
@@ -113,7 +116,16 @@
       sigues: 'Lo sigues. Los avisos te llegan en la app.',
       yaNoSigues: 'Ya no lo sigues.',
       // Videos
-      yaLoViste: '✓ Ya lo viste'
+      yaLoViste: '✓ Ya lo viste',
+      // La barra y el Inicio
+      loQueSigues: 'Lo que sigues',
+      sinVerUno: '{nombre}, 1 video sin ver',
+      sinVerVarios: '{nombre}, {n} videos sin ver',
+      verTodoCuenta: 'Ver todo en Mi cuenta',
+      verLosN: 'Ver los {n} en Mi cuenta',
+      barraSinSeguidos: 'Sigue a un creador o un medio desde su ficha y aparecerá aquí.',
+      sinSeguidosPanel: 'Todavía no sigues a nadie. Abre la ficha de un creador o un medio y toca «Seguir»: lo nuevo que publiquen saldrá aquí.',
+      nadaNuevoPanel: 'Entre lo último que se publicó no hay nada de quien sigues. Vuelve más tarde.'
     },
     en: {
       cargando: 'Loading…',
@@ -165,7 +177,15 @@
       seguirExplica: 'When you follow them, the app lets you know when they post.',
       sigues: 'You follow them. Notifications go to the app.',
       yaNoSigues: "You don't follow them anymore.",
-      yaLoViste: '✓ Watched'
+      yaLoViste: '✓ Watched',
+      loQueSigues: 'Following',
+      sinVerUno: '{nombre}, 1 unwatched video',
+      sinVerVarios: '{nombre}, {n} unwatched videos',
+      verTodoCuenta: 'See all in My account',
+      verLosN: 'See all {n} in My account',
+      barraSinSeguidos: "Follow a creator or an outlet from their page and they'll show up here.",
+      sinSeguidosPanel: "You don't follow anyone yet. Open a creator's or an outlet's page and tap «Follow»: what they post next will show up here.",
+      nadaNuevoPanel: "There's nothing from who you follow among the latest posts. Come back later."
     }
   };
   var t = TEXTOS[EN ? 'en' : 'es'];
@@ -336,6 +356,8 @@
     if (c) pendientes().forEach(function (id) { vistos[id] = true; });
     if (!c) { pidiendo = null; guardarPendientes([]); }
     decorar(document);
+    pintarBarra();
+    pintarTarjeta();
   }
 
   /** Manda los videos que se abrieron y quizá no se apuntaron, todos de una vez. */
@@ -372,6 +394,7 @@
     // Un creador que el servidor guardó como medio también sale de ahí.
     if (!sigue && tipo === 'creador') cuenta.medios = (cuenta.medios || []).filter(function (x) { return x !== id; });
     if (sigue) cuenta[lista].push(id);
+    pintarBarra();
   }
 
   // --- «Ya lo viste» y apuntar al abrir -------------------------------------
@@ -679,7 +702,7 @@
     var dentro = el('div');
     caja.appendChild(dentro);
     cargando(dentro);
-    V.pedir('novedades?limite=60').then(function (lista) {
+    compartido(NOVEDADES).then(function (lista) {
       listo(dentro);
       var videos = (lista || []).filter(function (v) { return v.tipo !== 'short' && F.deQuienSigo(c, v); }).slice(0, 20);
       if (!videos.length) { dentro.appendChild(vacioCon(t.nadaNuevo, t.nadaNuevoTexto)); return; }
@@ -693,7 +716,7 @@
     var dentro = el('div');
     caja.appendChild(dentro);
     cargando(dentro);
-    V.pedir('directorio').then(function (d) {
+    compartido('directorio').then(function (d) {
       listo(dentro);
       if (!C) return;
       var creadores = (d.creadores || []).filter(function (x) { return F.sigueA(c, 'creador', x.id); });
@@ -771,6 +794,171 @@
 
     primero();
     return caja;
+  }
+
+  // --- Lo que sigues: la barra de la izquierda y el Inicio --------------------
+  // Salen solo con la sesión abierta y se quitan al salir. Las dos usan lo
+  // mismo que el Inicio (lo último publicado y el directorio), pedido una vez
+  // por página (Voces.compartido). En el teléfono la barra es la de abajo y
+  // la lista no cabe: ahí la oculta sitio.css y queda la tarjeta del Inicio.
+
+  /** Cuántos caben en la barra; los demás, en «Mi cuenta». */
+  var EN_LA_BARRA = 15;
+  /** Los videos de la tarjeta del Inicio: dos columnas de tres. */
+  var EN_LA_TARJETA = 6;
+  /** La misma ruta que la tarjeta «Lo último publicado» del Inicio, para compartirla. */
+  var NOVEDADES = 'novedades?limite=60';
+
+  function compartido(ruta) {
+    return (V.compartido || V.pedir)(ruta);
+  }
+
+  function avatarDe(foto, nombre) {
+    if (C && C.avatar) return C.avatar(foto, nombre, 'chico');
+    var caja = el('span', 'avatar chico', F.iniciales(nombre));
+    caja.setAttribute('aria-hidden', 'true');
+    return caja;
+  }
+
+  /** «Lo que sigues» en la barra de la izquierda, debajo de las secciones. */
+  function pintarBarra() {
+    var menu = document.querySelector('nav.menu');
+    if (!menu) return;
+    var caja = menu.querySelector('.menu-seguidos');
+    if (!cuenta) {
+      if (caja) caja.remove();
+      return;
+    }
+    if (!caja) {
+      caja = el('section', 'menu-seguidos');
+      caja.setAttribute('aria-labelledby', 'titulo-lo-que-sigues');
+      var secciones = menu.querySelector('ul');
+      if (secciones) secciones.insertAdjacentElement('afterend', caja);
+      else menu.insertBefore(caja, menu.firstChild);
+    }
+    var c = cuenta;
+    if (!F.cuantosSigue(c)) {
+      llenarBarra(caja, []);
+      return;
+    }
+    Promise.all([compartido('directorio'), compartido(NOVEDADES)]).then(function (r) {
+      if (cuenta !== c || !caja.parentNode) return;
+      llenarBarra(caja, F.loQueSigo(c, r[0], r[1], vistos, Date.now()));
+    }, function () {
+      // Sin datos no hay lista; el resto de la página sigue igual.
+      if (!caja.firstChild) caja.remove();
+    });
+  }
+
+  function llenarBarra(caja, lista) {
+    vaciar(caja);
+    var titulo = el('h2', null, t.loQueSigues);
+    titulo.id = 'titulo-lo-que-sigues';
+    caja.appendChild(titulo);
+
+    if (!lista.length) {
+      caja.appendChild(el('p', 'menu-seguidos-nota', t.barraSinSeguidos));
+      var dir = el('a', 'menu-seguidos-mas', t.verDirectorio);
+      dir.href = t.rutaDirectorio;
+      caja.appendChild(dir);
+      return;
+    }
+
+    var ul = el('ul');
+    lista.slice(0, EN_LA_BARRA).forEach(function (s) {
+      var href = F.urlDeFicha(s.tipo, s.id, idioma, s.slug);
+      if (!href) return;
+      var a = el('a');
+      a.href = href;
+      if (href === location.pathname || href === location.pathname + location.search) a.setAttribute('aria-current', 'page');
+      a.appendChild(avatarDe(s.foto, s.nombre));
+      a.appendChild(el('span', 'menu-seguidos-nombre', s.nombre));
+      var numero = F.cuantosSinVer(s.sinVer);
+      if (numero) {
+        var insignia = el('span', 'insignia-sin-ver', numero);
+        insignia.setAttribute('aria-hidden', 'true');
+        a.appendChild(insignia);
+        a.setAttribute('aria-label', con(s.sinVer === 1 ? t.sinVerUno : t.sinVerVarios, { nombre: s.nombre, n: s.sinVer }));
+      }
+      var li = el('li');
+      li.appendChild(a);
+      ul.appendChild(li);
+    });
+    caja.appendChild(ul);
+
+    var mas = el('a', 'menu-seguidos-mas', lista.length > EN_LA_BARRA ? con(t.verLosN, { n: lista.length }) : t.verTodoCuenta);
+    mas.href = RUTA_CUENTA;
+    caja.appendChild(mas);
+  }
+
+  /** En el Inicio, «Lo nuevo de quien sigues» arriba de todas las tarjetas. */
+  function pintarTarjeta() {
+    var tablero = document.querySelector('[data-seccion="inicio"] .tablero');
+    if (!tablero || !C) return;
+    var caja = tablero.querySelector('[data-panel="de-quien-sigues"]');
+    if (!cuenta) {
+      if (caja) caja.remove();
+      return;
+    }
+    if (!caja) {
+      caja = el('section', 'panel para-ti');
+      caja.setAttribute('data-panel', 'de-quien-sigues');
+      caja.setAttribute('aria-labelledby', 'titulo-panel-sigues');
+      var titulo = el('h2', null, t.loNuevo);
+      titulo.id = 'titulo-panel-sigues';
+      caja.appendChild(titulo);
+      var contenido = el('div', 'panel-contenido');
+      contenido.setAttribute('data-panel-contenido', '');
+      caja.appendChild(contenido);
+      var todo = el('a', 'ver-todo', t.verTodoCuenta);
+      todo.href = RUTA_CUENTA;
+      caja.appendChild(todo);
+      tablero.insertBefore(caja, tablero.firstChild);
+    }
+    var dentro = caja.querySelector('[data-panel-contenido]');
+    var verTodo = caja.querySelector('.ver-todo');
+    var c = cuenta;
+
+    if (!F.cuantosSigue(c)) {
+      vaciar(dentro);
+      dentro.setAttribute('aria-busy', 'false');
+      dentro.appendChild(el('p', 'panel-vacio', t.sinSeguidosPanel));
+      if (verTodo) {
+        verTodo.textContent = t.verDirectorio;
+        verTodo.href = t.rutaDirectorio;
+      }
+      return;
+    }
+    if (verTodo) {
+      verTodo.textContent = t.verTodoCuenta;
+      verTodo.href = RUTA_CUENTA;
+    }
+    if (!dentro.firstChild) {
+      dentro.setAttribute('aria-busy', 'true');
+      dentro.appendChild(el('p', 'cargando', t.cargando));
+    }
+    compartido(NOVEDADES).then(function (lista) {
+      if (cuenta !== c) return;
+      var videos = (lista || []).filter(function (v) {
+        return v.tipo !== 'short' && F.deQuienSigo(c, v);
+      }).slice(0, EN_LA_TARJETA);
+      vaciar(dentro);
+      dentro.setAttribute('aria-busy', 'false');
+      if (!videos.length) {
+        dentro.appendChild(el('p', 'panel-vacio', t.nadaNuevoPanel));
+        return;
+      }
+      var ul = el('ul', 'filas-video');
+      videos.forEach(function (v) { ul.appendChild(C.filaPanel(v, C.quienYCuando(v))); });
+      dentro.appendChild(ul);
+    }, function (e) {
+      vaciar(dentro);
+      dentro.setAttribute('aria-busy', 'false');
+      var ancla = el('span');
+      ancla.hidden = true;
+      dentro.appendChild(ancla);
+      V.mostrarProblema(ancla, e, pintarTarjeta);
+    });
   }
 
   // --- Arranque ---------------------------------------------------------------

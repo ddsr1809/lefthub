@@ -278,4 +278,66 @@ prueba('después de entrar solo se vuelve a una página de este sitio', () => {
   assert.strictEqual(F.volverSeguro(null), null);
 });
 
+// --- «Lo que sigues» en la barra del sitio ------------------------------------
+const DIRECTORIO_SEGUIDOS = {
+  creadores: [
+    { id: 'ana', slug: 'ana-lopez', nombre: 'Ana López', fotoUrl: 'https://x/ana.jpg',
+      canales: [{ id: 'ca', plataforma: 'youtube', channelId: 'UCana', url: 'https://youtube.com/@ana', creadorId: 'ana' }] },
+    { id: 'beto', slug: 'beto', nombre: 'Beto', fotoUrl: null, canales: [] },
+    { id: 'zoe', slug: 'zoe', nombre: 'Zoé', fotoUrl: null, canales: [] },
+    { id: 'nadie', slug: 'nadie', nombre: 'No lo sigo', canales: [] }
+  ],
+  medios: [
+    { id: 'once', slug: 'canal-once', nombre: 'Canal Once', logoUrl: 'https://x/once.png',
+      canales: [{ id: 'co', plataforma: 'youtube', channelId: 'UConce', url: 'https://youtube.com/@once', medioId: 'once', nombre: 'Once Noticias' }] }
+  ]
+};
+const AHORA_SEGUIDOS = Date.parse('2026-12-07T12:00:00Z');
+const hace = (horas) => new Date(AHORA_SEGUIDOS - horas * 3600000).toISOString();
+
+prueba('lo que sigo: quien publicó más reciente primero, y quien no sale en lo último, por nombre', () => {
+  const seguidos = { creadores: ['ana', 'beto', 'zoe'], medios: ['once'], canales: ['co'] };
+  const videos = [
+    { videoId: 'v1', creadorId: 'ana', canalId: 'ca', publicadoEn: hace(30) },
+    { videoId: 'v2', medioId: 'once', canalId: 'co', publicadoEn: hace(2) }
+  ];
+  const lista = F.loQueSigo(seguidos, DIRECTORIO_SEGUIDOS, videos, {}, AHORA_SEGUIDOS);
+  assert.deepStrictEqual(lista.map((x) => x.tipo + ':' + x.id), ['medio:once', 'canal:co', 'creador:ana', 'creador:beto', 'creador:zoe']);
+  assert.strictEqual(lista[0].foto, 'https://x/once.png');
+  assert.strictEqual(lista[0].slug, 'canal-once');
+  assert.strictEqual(lista[1].nombre, 'Once Noticias', 'el canal con su nombre propio');
+  assert.strictEqual(lista[1].foto, 'https://x/once.png', 'y la foto de su dueño');
+  assert.strictEqual(lista[3].ultimo, null);
+});
+
+prueba('lo que sigo: cuenta lo de la última semana que no ha abierto, sin cortos', () => {
+  const seguidos = { creadores: ['ana'] };
+  const videos = [
+    { videoId: 'nuevo', creadorId: 'ana', publicadoEn: hace(1) },
+    { videoId: 'visto', creadorId: 'ana', publicadoEn: hace(5) },
+    { videoId: 'corto', creadorId: 'ana', tipo: 'short', publicadoEn: hace(3) },
+    { videoId: 'viejo', creadorId: 'ana', publicadoEn: hace(24 * 8) },
+    { videoId: 'otro', creadorId: 'beto', publicadoEn: hace(1) },
+    { videoId: 'roto', creadorId: 'ana', publicadoEn: 'no es fecha' }
+  ];
+  const [ana] = F.loQueSigo(seguidos, DIRECTORIO_SEGUIDOS, videos, { visto: true }, AHORA_SEGUIDOS);
+  assert.strictEqual(ana.sinVer, 1);
+  assert.strictEqual(ana.ultimo, Date.parse(hace(1)), 'un corto también cuenta como publicación');
+});
+
+prueba('lo que sigo: un medio seguido como creador sale una vez, como creador; sin cuenta, nada', () => {
+  const lista = F.loQueSigo({ medios: ['ana'] }, DIRECTORIO_SEGUIDOS, [], {}, AHORA_SEGUIDOS);
+  assert.deepStrictEqual(lista.map((x) => x.tipo + ':' + x.id), ['creador:ana']);
+  assert.deepStrictEqual(F.loQueSigo(null, DIRECTORIO_SEGUIDOS, [], {}, AHORA_SEGUIDOS), []);
+  assert.deepStrictEqual(F.loQueSigo({ creadores: ['ana'] }, null, [], {}, AHORA_SEGUIDOS), []);
+});
+
+prueba('la insignia de sin ver: vacía sin nada, hasta 99 y después 99+', () => {
+  assert.strictEqual(F.cuantosSinVer(0), '');
+  assert.strictEqual(F.cuantosSinVer(undefined), '');
+  assert.strictEqual(F.cuantosSinVer(3), '3');
+  assert.strictEqual(F.cuantosSinVer(99), '99');
+  assert.strictEqual(F.cuantosSinVer(140), '99+');
+});
+
 console.log('formatos.js: ' + pasaron + ' pruebas pasaron.');

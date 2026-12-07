@@ -1237,7 +1237,9 @@
         dentro.setAttribute('aria-busy', 'true');
         dentro.appendChild(h('p', { class: 'cargando', texto: t.cargando }));
       }
-      V.pedir(ruta).then(function (datos) {
+      // La primera vez, compartida con la barra de «Lo que sigues» (cuenta.js);
+      // la revisión de cada minuto de En vivo, siempre fresca.
+      (enSilencio ? V.pedir : V.compartido)(ruta).then(function (datos) {
         var nuevo = pintar(datos);
         if (nuevo === null) return;
         vaciar(dentro);
@@ -1303,13 +1305,17 @@
   }
 
   // --- Para cuenta.js -----------------------------------------------------
-  // La página «Mi cuenta» pinta videos y fichas igual que las secciones.
+  // «Mi cuenta», la tarjeta «Lo nuevo de quien sigues» del Inicio y la barra
+  // de «Lo que sigues» pintan videos y fichas igual que las secciones.
 
   window.VocesContenido = {
     h: h,
     vacio: vacio,
+    avatar: avatar,
     filasDeVideos: filasDeVideos,
-    filaDirectorio: filaDirectorio
+    filaDirectorio: filaDirectorio,
+    filaPanel: filaPanel,
+    quienYCuando: quienYCuando
   };
 
   // --- Arranque -----------------------------------------------------------

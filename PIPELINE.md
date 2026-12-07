@@ -48,8 +48,10 @@ sitio o los dos, y «Desplegar al VPS» los actualiza en ese orden: primero el
 contenedor (`deploy-vps.sh`) y despues el sitio (`actualizar-sitio.sh`).
 
 - **Solo avanza, nunca fusiona.** `actualizar-sitio.sh` usa
-  `git merge --ff-only` y se detiene si el clon tiene cambios hechos a mano,
-  esta en otra rama o tiene commits que no estan en GitHub.
+  `git merge --ff-only` y se detiene si el clon tiene cambios hechos a mano
+  o commits que no estan en GitHub. Si quedo en otra rama (un `checkout` a
+  mano) pero esta limpio y sin commits propios, se pasa solo a la suya
+  (`master` o `testing`) y lo deja como aviso en el pipeline.
 - **Una sola aprobacion en produccion:** el sitio va en el mismo trabajo que
   el servidor.
 - **Si fallan las pruebas del servidor,** el sitio no se actualiza.
