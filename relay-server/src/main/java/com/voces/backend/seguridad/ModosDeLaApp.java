@@ -14,7 +14,9 @@ import java.util.Locale;
 /**
  * Qué se hace con una petición de la app que no trae la firma o el token de
  * App Check buenos. Una decisión para cada uno, desde el panel (Apps → Llave
- * de la app), sin desplegar nada.
+ * de la app), sin desplegar nada. La tercera es la del sitio: el App Check
+ * con reCAPTCHA de quien entra con su cuenta en vocesdeizquierda.com (ver
+ * cuentaweb/FiltroDeLaCuentaWeb).
  *
  * <ul>
  *   <li><b>apagado</b>: no se mira.</li>
@@ -23,7 +25,7 @@ import java.util.Locale;
  *   <li><b>exigir</b>: la que falla no pasa.</li>
  * </ul>
  *
- * Se guarda en dos filas de `ajustes`, por ambiente. Se relee de la base como
+ * Se guarda en tres filas de `ajustes`, por ambiente. Se relee de la base como
  * mucho cada medio minuto, como el modo mantenimiento, y al momento cuando
  * cambia desde aquí.
  */
@@ -34,6 +36,7 @@ public class ModosDeLaApp {
 
     static final String FIRMA = "llave_app_firma";
     static final String APP_CHECK = "llave_app_appcheck";
+    static final String WEB = "llave_app_web";
     private static final Duration VIGENCIA = Duration.ofSeconds(30);
 
     public enum Modo {
@@ -59,10 +62,17 @@ public class ModosDeLaApp {
         }
     }
 
-    public record Modos(Modo firma, Modo appCheck) {}
+    /** @param web el App Check del sitio, en /api/web */
+    public record Modos(Modo firma, Modo appCheck, Modo web) {
+
+        /** Los de la app; el del sitio, en «avisar». */
+        public Modos(Modo firma, Modo appCheck) {
+            this(firma, appCheck, Modo.AVISAR);
+        }
+    }
 
     private final Repositorios.Ajustes ajustes;
-    private volatile Modos modos = new Modos(Modo.AVISAR, Modo.AVISAR);
+    private volatile Modos modos = new Modos(Modo.AVISAR, Modo.AVISAR, Modo.AVISAR);
     private volatile Instant leidoEn = Instant.EPOCH;
 
     public ModosDeLaApp(Repositorios.Ajustes ajustes) {
@@ -82,23 +92,34 @@ public class ModosDeLaApp {
         return modos;
     }
 
-    /** Cambia uno o los dos. null deja el que estaba. */
+    /** Cambia uno o los dos de la app. null deja el que estaba. */
     @Transactional
     public Modos poner(Modo firma, Modo appCheck) {
+        return poner(firma, appCheck, null);
+    }
+
+    /** Cambia cualquiera de los tres. null deja el que estaba. */
+    @Transactional
+    public Modos poner(Modo firma, Modo appCheck, Modo web) {
         Modos antes = leer();
-        Modos nuevos = new Modos(firma != null ? firma : antes.firma(), appCheck != null ? appCheck : antes.appCheck());
+        Modos nuevos = new Modos(firma != null ? firma : antes.firma(),
+                appCheck != null ? appCheck : antes.appCheck(),
+                web != null ? web : antes.web());
         guardar(FIRMA, nuevos.firma().nombre());
         guardar(APP_CHECK, nuevos.appCheck().nombre());
+        guardar(WEB, nuevos.web().nombre());
         modos = nuevos;
         leidoEn = Instant.now();
-        log.info("Llave de la app: firma {}, App Check {}", nuevos.firma().nombre(), nuevos.appCheck().nombre());
+        log.info("Llave de la app: firma {}, App Check {}, App Check del sitio {}",
+                nuevos.firma().nombre(), nuevos.appCheck().nombre(), nuevos.web().nombre());
         return nuevos;
     }
 
     private Modos leer() {
         return new Modos(
                 Modo.de(ajustes.findById(FIRMA).map(Ajuste::getValor).orElse(null)),
-                Modo.de(ajustes.findById(APP_CHECK).map(Ajuste::getValor).orElse(null)));
+                Modo.de(ajustes.findById(APP_CHECK).map(Ajuste::getValor).orElse(null)),
+                Modo.de(ajustes.findById(WEB).map(Ajuste::getValor).orElse(null)));
     }
 
     private void guardar(String clave, String valor) {

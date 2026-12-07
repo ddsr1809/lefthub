@@ -21,6 +21,7 @@ El codigo sube en ese orden: se trabaja en `development`, se fusiona a
 | Push a `testing` | Publica la imagen y despliega `vocesleft-test` con `.env.test` |
 | Push a `master` | Publica la imagen y despliega `vocesleft-prod` con `.env.prod`. Si la version es nueva, crea el tag `vX.Y.Z` (ver "Versiones") |
 | Ejecucion manual desde cualquier rama | Permite validar (`none`) o desplegar `test` |
+| Push a `testing` o `master` que solo toca `web/`, `admin/` o los scripts del sitio | No compila ni construye imagen: solo actualiza el sitio (y en `master` el panel) en el VPS |
 | Ejecucion manual desde `master` | Tambien permite desplegar `prod` |
 
 En el VPS y en GitHub los ambientes desplegados conservan sus nombres cortos:
@@ -36,6 +37,24 @@ La imagen confirmada queda guardada de forma atomica en un archivo
 ese archivo. El rollback cubre la imagen de la aplicacion, no revierte
 migraciones de Flyway; las migraciones deben ser compatibles con la version
 anterior durante al menos un despliegue.
+
+## Sitio y panel
+
+El sitio (`web/`) y el panel (`admin/`) son archivos que Apache sirve desde
+clones del repositorio en el VPS: `/opt/vocesleft` (rama `master`, sitio y
+panel de produccion) y `/opt/vocesleft-web-test` (rama `testing`, sitio de
+pruebas). El trabajo «Ver que cambio» decide si hace falta el servidor, el
+sitio o los dos, y «Desplegar al VPS» los actualiza en ese orden: primero el
+contenedor (`deploy-vps.sh`) y despues el sitio (`actualizar-sitio.sh`).
+
+- **Solo avanza, nunca fusiona.** `actualizar-sitio.sh` usa
+  `git merge --ff-only` y se detiene si el clon tiene cambios hechos a mano,
+  esta en otra rama o tiene commits que no estan en GitHub.
+- **Una sola aprobacion en produccion:** el sitio va en el mismo trabajo que
+  el servidor.
+- **Si fallan las pruebas del servidor,** el sitio no se actualiza.
+- Despues corre `scripts/vps/instalar-web.sh` y comprueba que `/` y
+  `/sitemap.xml` respondan. Ver `docs/wiki/sitio.md`.
 
 ## Versiones
 

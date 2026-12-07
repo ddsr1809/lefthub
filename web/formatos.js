@@ -1,7 +1,8 @@
 // Cómo se dicen las cosas en el sitio: vistas, duración, «hace 2 horas»,
-// grupos por tipo de cuenta, los canales del directorio y los enlaces de
-// YouTube. Son las mismas reglas que la app (data/Cifras.kt,
-// NovedadesPantalla.kt, Modelos.kt y Enrutador.kt), en español y en inglés.
+// grupos por tipo de cuenta, los canales del directorio, los filtros, la
+// búsqueda y los enlaces de YouTube. Son las mismas reglas que la app
+// (data/Cifras.kt, NovedadesPantalla.kt, Modelos.kt y Enrutador.kt), en
+// español y en inglés.
 //
 // Aquí no hay pantalla ni red: entra lo que manda /api/publico y sale texto o
 // listas ya ordenadas. contenido.js lo pinta. Las pruebas no necesitan
@@ -200,10 +201,34 @@
     en: { creador: '/en/creator/', medio: '/en/outlet/', canal: '/en/channel/' }
   };
 
-  /** La dirección de una ficha. En el hito 5 pasan a /creador/<nombre>. */
-  function urlDeFicha(tipo, id, idioma) {
+  /** Lo que acepta una dirección de ficha: como Direcciones.VALIDA en el servidor. */
+  var SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+  /**
+   * La dirección de una ficha. Los creadores y los medios tienen la suya
+   * (/creador/juan-perez), que es la que se comparte y la que encuentra
+   * Google; sin ella, o en un canal, la de siempre con ?id=.
+   */
+  function urlDeFicha(tipo, id, idioma, slug) {
+    var base = FICHAS[es(idioma) ? 'es' : 'en'][tipo];
+    if (tipo !== 'canal' && slug && SLUG.test(slug)) return base + slug;
     if (!id) return null;
-    return FICHAS[es(idioma) ? 'es' : 'en'][tipo] + '?id=' + encodeURIComponent(id);
+    return base + '?id=' + encodeURIComponent(id);
+  }
+
+  /**
+   * La dirección propia que trae la ruta (/creador/juan-perez → juan-perez),
+   * o null si es la página de siempre (/creador/?id=…).
+   */
+  function slugDeRuta(ruta, tipo) {
+    var bases = [FICHAS.es[tipo], FICHAS.en[tipo]];
+    for (var i = 0; i < bases.length; i++) {
+      if (bases[i] && ruta.indexOf(bases[i]) === 0) {
+        var resto = ruta.slice(bases[i].length).replace(/\/$/, '');
+        return SLUG.test(resto) ? resto : null;
+      }
+    }
+    return null;
   }
 
   // --- Listas -------------------------------------------------------------
@@ -266,6 +291,139 @@
     });
   }
 
+  // --- Filtros y búsqueda -------------------------------------------------
+  // Solo dentro de lo que ya mandó /api/publico: el directorio es cerrado y
+  // el sitio no busca en YouTube, igual que la app.
+
+  /** "Política  Y Gobierno" → "politica y gobierno": sin acentos, mayúsculas ni espacios de más. */
+  function normalizar(texto) {
+    var s = String(texto == null ? '' : texto).toLowerCase();
+    if (s.normalize) s = s.normalize('NFD').replace(/[̀-ͯ]/g, '');
+    return s.replace(/\s+/g, ' ').trim();
+  }
+
+  /** Las palabras de un texto ya normalizado: letras, números y la @ de un canal. */
+  function palabrasDe(texto) {
+    return normalizar(texto).split(/[^a-z0-9@]+/).filter(Boolean);
+  }
+
+  /**
+   * Si cada palabra de la búsqueda es el principio de alguna palabra de los
+   * textos, en cualquier orden: «perez juan» encuentra a «Juan Carlos
+   * Pérez» y «econ» a «Economía», pero «ana» no encuentra «Canal Once». Una
+   * búsqueda vacía encuentra todo.
+   */
+  function coincide(textos, busqueda) {
+    var buscadas = palabrasDe(busqueda);
+    if (!buscadas.length) return true;
+    var hay = palabrasDe((textos || []).filter(function (x) { return x != null; }).join(' '));
+    return buscadas.every(function (b) {
+      return hay.some(function (p) { return p.indexOf(b) === 0; });
+    });
+  }
+
+  /** La clase de algo, como la cuenta enGrupos: sin clase o desconocida es lo general. */
+  function claseConocida(clase) {
+    return CLASES.indexOf(clase) >= 0 ? clase : 'general';
+  }
+
+  /** Los tipos de cuenta que hay en una lista, en el orden de la app. */
+  function clasesPresentes(lista, claseDe) {
+    var hay = {};
+    (lista || []).forEach(function (x) { hay[claseConocida(claseDe(x))] = true; });
+    return CLASES.filter(function (c) { return hay[c]; });
+  }
+
+  function contiene(ids, id) {
+    return !!id && (ids || []).indexOf(id) >= 0;
+  }
+
+  /** Si una etiqueta lleva a este creador. */
+  function etiquetaLlevaCreador(e, creador) { return contiene(e.creadores, creador && creador.id); }
+  /** Si una etiqueta lleva a este medio. */
+  function etiquetaLlevaMedio(e, medio) { return contiene(e.medios, medio && medio.id); }
+  /** Si una etiqueta lleva a este canal (una entrada de canalesDelDirectorio o un canal). */
+  function etiquetaLlevaCanal(e, x) { return contiene(e.canales, x && (x.canal ? x.canal.id : x.id)); }
+
+  /**
+   * Si una etiqueta lleva a un video: la lleva su canal, quien lo publicó o
+   * el medio donde salió.
+   */
+  function etiquetaLlevaVideo(e, v) {
+    return !!v && (contiene(e.canales, v.canalId) || contiene(e.creadores, v.creadorId) || contiene(e.medios, v.medioId));
+  }
+
+  // --- La cuenta en el sitio (hito 6) ---------------------------------------
+  // Lo que sigue una cuenta llega de /api/web/cuenta como { creadores, medios,
+  // canales }: la misma forma que una etiqueta, así que valen sus reglas.
+
+  /**
+   * Si la cuenta sigue a este creador, medio o canal. Un creador del
+   * directorio que en realidad es un medio se guarda como medio, como en la
+   * app: por eso un «creador» cuenta también si está en los medios.
+   */
+  function sigueA(seguidos, tipo, id) {
+    if (!seguidos || !id) return false;
+    if (tipo === 'creador') return contiene(seguidos.creadores, id) || contiene(seguidos.medios, id);
+    if (tipo === 'medio') return contiene(seguidos.medios, id);
+    if (tipo === 'canal') return contiene(seguidos.canales, id);
+    return false;
+  }
+
+  /** Si un video es de alguien que la cuenta sigue: su canal, quien lo publicó o su medio. */
+  function deQuienSigo(seguidos, video) {
+    return !!seguidos && etiquetaLlevaVideo(seguidos, video);
+  }
+
+  /** A cuántos sigue, entre creadores, medios y canales. */
+  function cuantosSigue(seguidos) {
+    if (!seguidos) return 0;
+    return (seguidos.creadores || []).length + (seguidos.medios || []).length + (seguidos.canales || []).length;
+  }
+
+  /**
+   * A dónde volver después de entrar (?volver=…): solo una ruta de este
+   * mismo sitio. Lo demás (otro dominio, «//otro.com», «javascript:») da
+   * null, para que nadie use el enlace de entrar para mandar a otra parte.
+   */
+  function volverSeguro(valor) {
+    if (typeof valor !== 'string' || valor.length > 300) return null;
+    if (!/^\/(?![\/\\])/.test(valor)) return null;
+    if (/[\u0000-\u001f\\]/.test(valor)) return null;
+    return valor;
+  }
+
+  /** Las etiquetas que llevan a algo de la lista. Una sin nadie no se ofrece, como en la app. */
+  function etiquetasCon(etiquetas, lista, lleva) {
+    return (etiquetas || []).filter(function (e) {
+      return (lista || []).some(function (x) { return lleva(e, x); });
+    });
+  }
+
+  /**
+   * Lo que pasa los tres filtros a la vez, en el mismo orden.
+   *
+   * @param filtro { busqueda, tipo, etiqueta }: tipo es una clase o null;
+   *               etiqueta, el objeto de la etiqueta o null.
+   * @param como   { textos(x) → [textos donde buscar], clase(x), lleva(etiqueta, x) }
+   */
+  function filtrar(lista, filtro, como) {
+    filtro = filtro || {};
+    return (lista || []).filter(function (x) {
+      if (filtro.tipo && claseConocida(como.clase(x)) !== filtro.tipo) return false;
+      if (filtro.etiqueta && !como.lleva(filtro.etiqueta, x)) return false;
+      return coincide(como.textos(x), filtro.busqueda);
+    });
+  }
+
+  /** Dónde se busca en cada cosa: nombres, títulos y lo que el equipo escribió de ella. */
+  var BUSCAR_EN = {
+    video: function (v) { return [v.titulo, v.creadorNombre, v.medioNombre]; },
+    creador: function (c) { return [c.nombre, c.bio, c.categoria]; },
+    medio: function (m) { return [m.nombre, m.descripcion, m.categoria]; },
+    canal: function (x) { return [x.nombre, x.dueno, x.canal && x.canal.handle, x.canal && x.canal.nombre]; }
+  };
+
   /** "Ana", "Ana y Luis", "Ana, Luis y Juan" ("and" en inglés). */
   function enumerar(nombres, idioma) {
     if (!nombres.length) return '';
@@ -286,8 +444,13 @@
     tiempoRelativo: tiempoRelativo, firma: firma, urlSegura: urlSegura, urlDeVideo: urlDeVideo,
     nombreDePlataforma: nombreDePlataforma, accionDe: accionDe, esDeYouTube: esDeYouTube,
     urlSuscribirse: urlSuscribirse, urlDeCanal: urlDeCanal, nombreDeCanal: nombreDeCanal,
-    urlDeFicha: urlDeFicha, enGrupos: enGrupos, tituloDeClase: tituloDeClase,
-    canalesDelDirectorio: canalesDelDirectorio, enumerar: enumerar, iniciales: iniciales
+    urlDeFicha: urlDeFicha, slugDeRuta: slugDeRuta, enGrupos: enGrupos, tituloDeClase: tituloDeClase,
+    canalesDelDirectorio: canalesDelDirectorio, enumerar: enumerar, iniciales: iniciales,
+    normalizar: normalizar, coincide: coincide, claseConocida: claseConocida, clasesPresentes: clasesPresentes,
+    etiquetaLlevaCreador: etiquetaLlevaCreador, etiquetaLlevaMedio: etiquetaLlevaMedio,
+    etiquetaLlevaCanal: etiquetaLlevaCanal, etiquetaLlevaVideo: etiquetaLlevaVideo,
+    etiquetasCon: etiquetasCon, filtrar: filtrar, BUSCAR_EN: BUSCAR_EN,
+    sigueA: sigueA, deQuienSigo: deQuienSigo, cuantosSigue: cuantosSigue, volverSeguro: volverSeguro
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = publico;
   else raiz.Formatos = publico;

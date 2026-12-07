@@ -23,6 +23,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -78,14 +79,15 @@ public class SitioService {
     @Transactional(readOnly = true)
     public PublicoDtos.Directorio directorio() {
         Catalogo.Vista vista = catalogo.vista();
+        Slugs slugs = slugs(vista);
 
         List<PublicoDtos.Creador> creadores = vista.creadores().stream()
                 .filter(Creador::isActivo)
-                .map(c -> creador(vista.ficha(c)))
+                .map(c -> creador(vista.ficha(c), slugs.creadores().get(c.getId())))
                 .toList();
 
         List<PublicoDtos.Medio> medios = mediosVisibles(vista).stream()
-                .map(p -> medio(vista.ficha(p)))
+                .map(p -> medio(vista.ficha(p), slugs.medios().get(p.getId())))
                 .toList();
 
         List<PublicoDtos.Etiqueta> encendidas = etiquetas.paraLaApp().stream()
@@ -115,7 +117,9 @@ public class SitioService {
                 List.of(id), compartidos.isEmpty() ? List.of(NINGUNO) : compartidos, false,
                 PageRequest.of(0, VIDEOS_DE_FICHA));
 
-        return new PublicoDtos.FichaDeCreador(creador(vista.ficha(creador)), videos(lista, vista));
+        Slugs slugs = slugs(vista);
+        return new PublicoDtos.FichaDeCreador(creador(vista.ficha(creador), slugs.creadores().get(id)),
+                videos(lista, vista, slugs));
     }
 
     /** Un medio visible, aunque en la app no salga en la lista de creadores. */
@@ -135,7 +139,9 @@ public class SitioService {
         List<Publicacion> lista = suyos.isEmpty() ? List.of()
                 : publicaciones.delFeed(List.of(NINGUNO), suyos, false, PageRequest.of(0, VIDEOS_DE_FICHA));
 
-        return new PublicoDtos.FichaDeMedio(medio(vista.ficha(productora)), videos(lista, vista));
+        Slugs slugs = slugs(vista);
+        return new PublicoDtos.FichaDeMedio(medio(vista.ficha(productora), slugs.medios().get(id)),
+                videos(lista, vista, slugs));
     }
 
     @Transactional(readOnly = true)
@@ -157,7 +163,7 @@ public class SitioService {
                 : vista.productora(canal.getProductoraId()).getNombre();
 
         List<Publicacion> lista = publicaciones.delCanal(id, PageRequest.of(0, VIDEOS_DE_FICHA));
-        return new PublicoDtos.FichaDeCanal(dto != null ? canal(dto) : null, dueno, videos(lista, vista));
+        return new PublicoDtos.FichaDeCanal(dto != null ? canal(dto) : null, dueno, videos(lista, vista, slugs(vista)));
     }
 
     // -------------------------------------------------------------------------
@@ -188,7 +194,7 @@ public class SitioService {
         return videos(publicaciones.delDirectorio(
                 canales.isEmpty() ? List.of(NINGUNO) : canales,
                 creadores.isEmpty() ? List.of(NINGUNO) : creadores,
-                cortos, PageRequest.of(0, cuantos)), vista);
+                cortos, PageRequest.of(0, cuantos)), vista, slugs(vista));
     }
 
     /**
@@ -206,7 +212,7 @@ public class SitioService {
 
         List<PublicoDtos.Video> lista = videos(publicaciones.enVivo(
                 canales.isEmpty() ? List.of(NINGUNO) : canales,
-                creadores.isEmpty() ? List.of(NINGUNO) : creadores), vista);
+                creadores.isEmpty() ? List.of(NINGUNO) : creadores), vista, slugs(vista));
         return ordenarEnVivo(lista);
     }
 
@@ -242,7 +248,7 @@ public class SitioService {
                 canales.isEmpty() ? List.of(NINGUNO) : canales,
                 creadores.isEmpty() ? List.of(NINGUNO) : creadores,
                 periodo.desde(Instant.now()),
-                PageRequest.of(0, LoMasVisto.cuantos(cuantos))), vista);
+                PageRequest.of(0, LoMasVisto.cuantos(cuantos))), vista, slugs(vista));
     }
 
     /** Las cifras de la portada. Los cortos cuentan aparte y solo si están encendidos. */
@@ -281,6 +287,20 @@ public class SitioService {
                 .toList();
     }
 
+    /** La dirección de cada creador y cada medio visible. Ver Direcciones. */
+    record Slugs(Map<UUID, String> creadores, Map<UUID, String> medios) {}
+
+    static Slugs slugs(Catalogo.Vista vista) {
+        Map<UUID, String> creadores = Direcciones.asignar(vista.creadores().stream()
+                .filter(Creador::isActivo)
+                .map(c -> new Direcciones.Entrada(c.getId(), c.getNombre(), c.getCreadoEn()))
+                .toList());
+        Map<UUID, String> medios = Direcciones.asignar(mediosVisibles(vista).stream()
+                .map(p -> new Direcciones.Entrada(p.getId(), p.getNombre(), p.getCreadoEn()))
+                .toList());
+        return new Slugs(creadores, medios);
+    }
+
     private static Dtos.CanalDto buscar(List<Dtos.CanalDto> canales, UUID id) {
         return canales.stream().filter(k -> id.equals(k.id())).findFirst().orElse(null);
     }
@@ -291,14 +311,14 @@ public class SitioService {
                 k.creadores() != null ? k.creadores() : List.of());
     }
 
-    static PublicoDtos.Creador creador(Dtos.CreadorDto c) {
-        return new PublicoDtos.Creador(c.id(), c.nombre(), c.categoria(), c.bio(), c.fotoUrl(),
+    static PublicoDtos.Creador creador(Dtos.CreadorDto c, String slug) {
+        return new PublicoDtos.Creador(c.id(), slug, c.nombre(), c.categoria(), c.bio(), c.fotoUrl(),
                 c.clase(), c.canales().stream().map(SitioService::canal).toList(),
                 c.productoras() != null ? c.productoras() : List.of());
     }
 
-    static PublicoDtos.Medio medio(Dtos.ProductoraDto p) {
-        return new PublicoDtos.Medio(p.id(), p.nombre(), p.descripcion(), p.logoUrl(), p.categoria(),
+    static PublicoDtos.Medio medio(Dtos.ProductoraDto p, String slug) {
+        return new PublicoDtos.Medio(p.id(), slug, p.nombre(), p.descripcion(), p.logoUrl(), p.categoria(),
                 p.clase(), p.canales().stream().map(SitioService::canal).toList(),
                 p.creadores() != null ? p.creadores() : List.of());
     }
@@ -308,7 +328,8 @@ public class SitioService {
      * la clase de su canal. Igual que DirectorioController.aDtos, sin los
      * campos internos (estado, reportes, avisos).
      */
-    static List<PublicoDtos.Video> videos(List<Publicacion> lista, Catalogo.Vista vista) {
+    static List<PublicoDtos.Video> videos(List<Publicacion> lista, Catalogo.Vista vista, Slugs slugs) {
+        Instant ahora = Instant.now();
         return lista.stream().map(p -> {
             Canal canal = vista.canal(p.getCanalId());
             Productora medio = canal != null ? vista.productoraVisible(canal.getProductoraId()) : null;
@@ -326,9 +347,12 @@ public class SitioService {
                     movido ? p.getDestinoUrl() : p.getUrl(),
                     movido && p.getDestinoPlataforma() != null ? p.getDestinoPlataforma() : p.getPlataforma(),
                     p.getTipo(), p.getDirecto(), p.isEnVivo(), movido, p.getPublicadoEn(),
-                    p.getVistas(), p.getDuracionSegundos(),
-                    p.getCreadorId(), nombre, p.getCanalId(),
+                    // Solo si son de los últimos 30 días: reglas de la API de YouTube.
+                    p.vistasVigentes(ahora), p.getDuracionSegundos(),
+                    p.getCreadorId(), creador != null ? slugs.creadores().get(creador.getId()) : null,
+                    nombre, p.getCanalId(),
                     medio != null ? medio.getId() : null,
+                    medio != null ? slugs.medios().get(medio.getId()) : null,
                     medio != null ? medio.getNombre() : null,
                     clase);
         }).toList();

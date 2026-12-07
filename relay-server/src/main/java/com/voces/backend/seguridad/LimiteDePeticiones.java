@@ -1,6 +1,7 @@
 package com.voces.backend.seguridad;
 
 import com.voces.backend.acceso.RegistroDeAcceso;
+import com.voces.backend.cuentaweb.CuentaWeb;
 import com.voces.backend.publico.SitioPublico;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -43,6 +44,12 @@ import java.util.concurrent.ConcurrentHashMap;
  * cuantas listas y «En vivo» se refresca cada minuto; con el mismo cuidado
  * por el CGNAT, 120 de margen y dos más por segundo. Las respuestas ya
  * vienen de la caché, así que esto no protege a la base: frena al que abusa.
+ *
+ * <h2>La cuenta del sitio</h2>
+ *
+ * /api/web (ver cuentaweb/CuentaWeb) lleva otro, {@link #paraLaCuentaWeb()}:
+ * cada página pide la cuenta una vez, y se apunta un video al abrirlo. Entrar
+ * con Google también pasa por aquí. 60 de margen y uno más por segundo.
  */
 public class LimiteDePeticiones extends OncePerRequestFilter {
 
@@ -60,6 +67,10 @@ public class LimiteDePeticiones extends OncePerRequestFilter {
     static final Duration RECARGA_SITIO = Duration.ofMillis(500);
     private static final String MENSAJE_SITIO =
             "Se hicieron demasiadas consultas desde tu red. Vuelve a intentarlo en unos segundos.";
+
+    /** Los de la cuenta del sitio: ver «La cuenta del sitio» arriba. */
+    static final int MARGEN_CUENTA_WEB = 60;
+    static final Duration RECARGA_CUENTA_WEB = Duration.ofSeconds(1);
 
     private final Clock reloj;
     private final String rutas;
@@ -94,13 +105,22 @@ public class LimiteDePeticiones extends OncePerRequestFilter {
         return new LimiteDePeticiones(reloj, SitioPublico.PREFIJO, MARGEN_SITIO, RECARGA_SITIO, MENSAJE_SITIO);
     }
 
+    /** El de la cuenta del sitio (/api/web), con sus propias cubetas. */
+    public static LimiteDePeticiones paraLaCuentaWeb() {
+        return paraLaCuentaWeb(Clock.systemUTC());
+    }
+
+    static LimiteDePeticiones paraLaCuentaWeb(Clock reloj) {
+        return new LimiteDePeticiones(reloj, CuentaWeb.PREFIJO, MARGEN_CUENTA_WEB, RECARGA_CUENTA_WEB, MENSAJE_SITIO);
+    }
+
     @Override
     protected boolean shouldNotFilter(@NonNull HttpServletRequest peticion) {
         return !peticion.getServletPath().startsWith(rutas);
     }
 
     /**
-     * Hay dos de estos en la cadena. OncePerRequestFilter marca la petición
+     * Hay tres de estos en la cadena. OncePerRequestFilter marca la petición
      * con el nombre de la clase, y el segundo creería que ya pasó por él:
      * cada uno lleva su propia marca, con sus rutas.
      */

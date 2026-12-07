@@ -1,5 +1,6 @@
 package com.voces.backend.version;
 
+import com.voces.backend.cuentaweb.CuentaWeb;
 import com.voces.backend.publico.SitioPublico;
 
 import java.util.Collection;
@@ -145,8 +146,8 @@ public final class VersionDeApp {
     public static boolean rechazada(String minimaAndroid, String minimaIos, Collection<String> bajas,
                                     String metodo, String ruta, String plataforma, String version) {
         // El sitio no es una app: no dice versión, y sin versión contaría
-        // como la más vieja de todas.
-        if (SitioPublico.es(ruta)) return false;
+        // como la más vieja de todas. Tampoco la cuenta del sitio.
+        if (SitioPublico.es(ruta) || CuentaWeb.es(ruta)) return false;
         if (!deUnaApp(metodo, ruta, plataforma)) return false;
         String de = plataforma(plataforma);
 
@@ -171,12 +172,15 @@ public final class VersionDeApp {
 
     /**
      * Si el modo mantenimiento corta esta petición: las de las apps y todas
-     * las de la API pública del sitio, digan lo que digan sus cabeceras.
+     * las de la API pública y de la cuenta del sitio, digan lo que digan sus cabeceras,
+     * menos las páginas que arma el servidor (fichas y mapa del sitio).
      * Nunca la consulta previa de CORS, que el navegador hace sin ellas.
      */
     public static boolean alcanzaElMantenimiento(String metodo, String ruta, String plataforma) {
         if ("OPTIONS".equalsIgnoreCase(metodo)) return false;
-        return SitioPublico.es(ruta) || deUnaApp(metodo, ruta, plataforma);
+        // Las páginas del sitio (fichas, mapa) salen igual; avisa contenido.js.
+        if (SitioPublico.esPagina(ruta)) return false;
+        return SitioPublico.es(ruta) || CuentaWeb.es(ruta) || deUnaApp(metodo, ruta, plataforma);
     }
 
     /**
@@ -189,6 +193,7 @@ public final class VersionDeApp {
         if (ruta == null || !ruta.startsWith("/api/")) return false;
         return !ruta.startsWith("/api/admin/")
                 && !ruta.startsWith("/api/fotos/")
+                && !CuentaWeb.es(ruta)
                 && !ruta.equals("/api/servidor");
     }
 }

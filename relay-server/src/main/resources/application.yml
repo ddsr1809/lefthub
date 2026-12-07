@@ -148,6 +148,15 @@ relay:
     # El sitio vocesdeizquierda.com, que lee la API pública (/api/publico).
     publico: ${CORS_ORIGENES_PUBLICO:http://localhost:5000,http://localhost:5173}
 
+  sitio:
+    # La dirección del sitio, sin barra al final. Con ella se escriben
+    # canonical, og:url y el mapa del sitio. En testing, la de testweb.
+    url: ${SITIO_URL:https://vocesdeizquierda.com}
+    # La carpeta web/ del clon del sitio, montada en el contenedor: de ahí
+    # salen las páginas de las fichas (/creador/<nombre>). Vacía = una página
+    # mínima con la vista previa que manda a la ficha de siempre.
+    carpeta: ${SITIO_CARPETA:}
+
   servidor:
     # El commit del que salió la imagen. Lo pone el pipeline al construirla y
     # se consulta en GET /api/servidor, junto con la versión.
@@ -194,6 +203,16 @@ relay:
     app-check-proyecto: ${APP_CHECK_PROYECTO:}
     # Opcional: los IDs de app de Firebase aceptados, separados por comas.
     app-check-apps: ${APP_CHECK_APPS:}
+
+  web:
+    # Entrar con Google en el sitio (cuentaweb/CuentaWeb). La audiencia de los
+    # tokens de Google es la misma GOOGLE_CLIENT_ID del panel y de la app.
+    # El ID de la app WEB de Firebase (1:123:web:abc), cuyo App Check con
+    # reCAPTCHA Enterprise se acepta en /api/web. No va en APP_CHECK_APPS.
+    # Vacío = la web no se comprueba. Si se exige, se elige en el panel.
+    app-check-app: ${APP_CHECK_WEB_APP:}
+    # La cookie de la sesión lleva Secure. Solo false en local (http).
+    cookie-segura: ${WEB_COOKIE_SEGURA:true}
 
   replica:
     # Solo en producción: URL del servidor de testing. Cada creador que se

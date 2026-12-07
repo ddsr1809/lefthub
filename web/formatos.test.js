@@ -107,9 +107,30 @@ prueba('firma y fichas', () => {
   assert.strictEqual(F.urlDeFicha('creador', 'a b', 'es'), '/creador/?id=a%20b');
   assert.strictEqual(F.urlDeFicha('medio', 'm1', 'en'), '/en/outlet/?id=m1');
   assert.strictEqual(F.urlDeFicha('canal', null, 'es'), null);
+  // Con dirección propia (hito 5): la de creadores y medios; los canales no.
+  assert.strictEqual(F.urlDeFicha('creador', 'c1', 'es', 'juan-perez'), '/creador/juan-perez');
+  assert.strictEqual(F.urlDeFicha('creador', 'c1', 'en', 'juan-perez'), '/en/creator/juan-perez');
+  assert.strictEqual(F.urlDeFicha('medio', 'm1', 'en', 'canal-once'), '/en/outlet/canal-once');
+  assert.strictEqual(F.urlDeFicha('medio', null, 'es', 'canal-once'), '/medio/canal-once');
+  assert.strictEqual(F.urlDeFicha('canal', 'k1', 'es', 'algo'), '/canal/?id=k1');
+  // Una dirección rara no se usa: vuelve la de ?id=.
+  assert.strictEqual(F.urlDeFicha('creador', 'c1', 'es', '../admin'), '/creador/?id=c1');
+  assert.strictEqual(F.urlDeFicha('creador', 'c1', 'es', 'Juan'), '/creador/?id=c1');
+  assert.strictEqual(F.urlDeFicha('creador', 'c1', 'es', ''), '/creador/?id=c1');
   assert.strictEqual(F.accionDe('youtube', 'es'), 'Ver videos largos');
   assert.strictEqual(F.accionDe('rara', 'en'), 'Open their page');
   assert.strictEqual(F.nombreDePlataforma('instagram', 'es'), 'Instagram');
+});
+
+prueba('la dirección propia de la ruta', () => {
+  assert.strictEqual(F.slugDeRuta('/creador/juan-perez', 'creador'), 'juan-perez');
+  assert.strictEqual(F.slugDeRuta('/creador/juan-perez/', 'creador'), 'juan-perez');
+  assert.strictEqual(F.slugDeRuta('/en/creator/juan-perez', 'creador'), 'juan-perez');
+  assert.strictEqual(F.slugDeRuta('/en/outlet/canal-once', 'medio'), 'canal-once');
+  assert.strictEqual(F.slugDeRuta('/creador/', 'creador'), null, 'la de ?id=');
+  assert.strictEqual(F.slugDeRuta('/creador/index.html', 'creador'), null);
+  assert.strictEqual(F.slugDeRuta('/medio/canal-once', 'creador'), null, 'otro tipo');
+  assert.strictEqual(F.slugDeRuta('/creador/a/b', 'creador'), null);
 });
 
 // --- Grupos ------------------------------------------------------------------
@@ -150,6 +171,111 @@ prueba('enumerar e iniciales', () => {
   assert.strictEqual(F.enumerar(['Ana', 'Luis'], 'en'), 'Ana and Luis');
   assert.strictEqual(F.iniciales('Juan  Pérez López'), 'JL');
   assert.strictEqual(F.iniciales(''), '?');
+});
+
+// --- Filtros y búsqueda --------------------------------------------------------
+prueba('buscar sin acentos, sin mayúsculas, en cualquier orden y desde el principio de cada palabra', () => {
+  assert.strictEqual(F.normalizar('  Política   Y Gobierno '), 'politica y gobierno');
+  assert.strictEqual(F.normalizar(null), '');
+  assert.ok(F.coincide(['Juan Carlos Pérez'], 'perez juan'));
+  assert.ok(F.coincide(['Juan Carlos Pérez', null], 'PÉREZ'));
+  assert.ok(F.coincide(['Ana'], '   '));
+  assert.ok(!F.coincide(['Juan Carlos Pérez'], 'juan lopez'));
+  // Cada palabra, desde el principio: «ana» no es «Canal», pero «econ» sí es «Economía».
+  assert.ok(!F.coincide(['Canal Once TV'], 'ana'));
+  assert.ok(F.coincide(['Ana Martínez'], 'ana'));
+  assert.ok(F.coincide(['Periodista de economía'], 'econ'));
+  assert.ok(F.coincide(['(Canal Once)'], 'canal'));
+  // Las palabras pueden estar en textos distintos: el título y el nombre.
+  assert.ok(F.coincide(['La mañanera de hoy', 'Ana'], 'ana mananera'));
+});
+
+prueba('tipos de cuenta presentes, en el orden de la app', () => {
+  const lista = [{ clase: 'politica' }, { clase: null }, { clase: 'rara' }, { clase: 'politica' }];
+  assert.deepStrictEqual(F.clasesPresentes(lista, (x) => x.clase), ['general', 'politica']);
+  assert.deepStrictEqual(F.clasesPresentes([], (x) => x.clase), []);
+  assert.strictEqual(F.claseConocida('television_publica'), 'television_publica');
+  assert.strictEqual(F.claseConocida(undefined), 'general');
+});
+
+prueba('a quién lleva una etiqueta', () => {
+  const e = { id: 'e1', nombre: 'Economía', creadores: ['ana'], medios: ['casa'], canales: ['k9'] };
+  assert.ok(F.etiquetaLlevaCreador(e, { id: 'ana' }));
+  assert.ok(!F.etiquetaLlevaCreador(e, { id: 'luis' }));
+  assert.ok(F.etiquetaLlevaMedio(e, { id: 'casa' }));
+  assert.ok(F.etiquetaLlevaCanal(e, { canal: { id: 'k9' } }));
+  assert.ok(F.etiquetaLlevaCanal(e, { id: 'k9' }));
+  // Un video: por su canal, por quien lo publicó o por su medio.
+  assert.ok(F.etiquetaLlevaVideo(e, { canalId: 'k9' }));
+  assert.ok(F.etiquetaLlevaVideo(e, { canalId: 'k1', creadorId: 'ana' }));
+  assert.ok(F.etiquetaLlevaVideo(e, { canalId: 'k1', medioId: 'casa' }));
+  assert.ok(!F.etiquetaLlevaVideo(e, { canalId: 'k1', creadorId: 'luis', medioId: null }));
+  assert.ok(!F.etiquetaLlevaVideo({ canales: null }, { canalId: null }));
+  // Solo se ofrecen las etiquetas que llevan a alguien de la lista.
+  const otra = { id: 'e2', nombre: 'Cine', creadores: ['luis'], medios: [], canales: [] };
+  assert.deepStrictEqual(F.etiquetasCon([e, otra], [{ id: 'ana' }], F.etiquetaLlevaCreador).map((x) => x.id), ['e1']);
+});
+
+prueba('filtrar con los tres filtros a la vez', () => {
+  const videos = [
+    { videoId: '1', titulo: 'La mañanera', creadorNombre: 'Ana', creadorId: 'ana', canalId: 'k1', clase: 'general' },
+    { videoId: '2', titulo: 'Noticias', creadorNombre: 'Canal Once', medioId: 'once', canalId: 'k2', clase: 'television_publica' },
+    { videoId: '3', titulo: 'Sesión del Senado', creadorNombre: 'Senado', canalId: 'k3', clase: 'politica' },
+    { videoId: '4', titulo: 'Entrevista', creadorNombre: 'Luis', creadorId: 'luis', canalId: 'k4', clase: null }
+  ];
+  const como = { textos: F.BUSCAR_EN.video, clase: (v) => v.clase, lleva: F.etiquetaLlevaVideo };
+  const ids = (l) => l.map((v) => v.videoId);
+  assert.deepStrictEqual(ids(F.filtrar(videos, {}, como)), ['1', '2', '3', '4']);
+  assert.deepStrictEqual(ids(F.filtrar(videos, { tipo: 'general' }, como)), ['1', '4']);
+  assert.deepStrictEqual(ids(F.filtrar(videos, { busqueda: 'MAÑANERA' }, como)), ['1']);
+  const etiqueta = { creadores: ['luis'], medios: ['once'], canales: [] };
+  assert.deepStrictEqual(ids(F.filtrar(videos, { etiqueta }, como)), ['2', '4']);
+  assert.deepStrictEqual(ids(F.filtrar(videos, { etiqueta, tipo: 'general', busqueda: 'luis' }, como)), ['4']);
+  assert.deepStrictEqual(ids(F.filtrar(videos, { etiqueta, busqueda: 'senado' }, como)), []);
+});
+
+prueba('dónde se busca en el directorio', () => {
+  assert.ok(F.coincide(F.BUSCAR_EN.creador({ nombre: 'Ana', bio: 'Periodista de economía' }), 'economia'));
+  assert.ok(F.coincide(F.BUSCAR_EN.medio({ nombre: 'Estudio X', descripcion: 'Productora independiente' }), 'productora'));
+  assert.ok(F.coincide(F.BUSCAR_EN.canal({ nombre: 'Juan TV', dueno: 'Juan Pérez', canal: { handle: '@juantv' } }), 'perez'));
+  assert.ok(F.coincide(F.BUSCAR_EN.canal({ nombre: 'Juan TV', dueno: '', canal: { handle: '@juantv' } }), '@juantv'));
+});
+
+prueba('a quién sigue la cuenta del sitio', () => {
+  const seguidos = { creadores: ['ana'], medios: ['once'], canales: ['k9'] };
+  assert.ok(F.sigueA(seguidos, 'creador', 'ana'));
+  assert.ok(F.sigueA(seguidos, 'medio', 'once'));
+  assert.ok(F.sigueA(seguidos, 'creador', 'once'), 'un medio seguido como creador, como en la app');
+  assert.ok(!F.sigueA(seguidos, 'medio', 'ana'));
+  assert.ok(F.sigueA(seguidos, 'canal', 'k9'));
+  assert.ok(!F.sigueA(seguidos, 'canal', 'ana'));
+  assert.ok(!F.sigueA(null, 'creador', 'ana'));
+  assert.ok(!F.sigueA(seguidos, 'otra', 'ana'));
+  assert.strictEqual(F.cuantosSigue(seguidos), 3);
+  assert.strictEqual(F.cuantosSigue({ creadores: [] }), 0);
+  assert.strictEqual(F.cuantosSigue(null), 0);
+});
+
+prueba('los videos de quien sigue: por su canal, quien lo publicó o su medio', () => {
+  const seguidos = { creadores: ['ana'], medios: ['once'], canales: ['k9'] };
+  assert.ok(F.deQuienSigo(seguidos, { creadorId: 'ana', canalId: 'k1' }));
+  assert.ok(F.deQuienSigo(seguidos, { medioId: 'once', canalId: 'k2' }));
+  assert.ok(F.deQuienSigo(seguidos, { creadorId: 'luis', canalId: 'k9' }));
+  assert.ok(!F.deQuienSigo(seguidos, { creadorId: 'luis', canalId: 'k1' }));
+  assert.ok(!F.deQuienSigo(null, { creadorId: 'ana' }));
+});
+
+prueba('después de entrar solo se vuelve a una página de este sitio', () => {
+  assert.strictEqual(F.volverSeguro('/creador/ana-lopez'), '/creador/ana-lopez');
+  assert.strictEqual(F.volverSeguro('/canal/?id=123#videos'), '/canal/?id=123#videos');
+  assert.strictEqual(F.volverSeguro('/'), '/');
+  assert.strictEqual(F.volverSeguro('//otro.com/'), null);
+  assert.strictEqual(F.volverSeguro('/\\otro.com'), null);
+  assert.strictEqual(F.volverSeguro('https://otro.com/'), null);
+  assert.strictEqual(F.volverSeguro('javascript:alert(1)'), null);
+  assert.strictEqual(F.volverSeguro('/a\nb'), null);
+  assert.strictEqual(F.volverSeguro(''), null);
+  assert.strictEqual(F.volverSeguro(null), null);
 });
 
 console.log('formatos.js: ' + pasaron + ' pruebas pasaron.');

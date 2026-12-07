@@ -1,0 +1,8 @@
+# vocesdeizquierda.com
+# Todo se puede leer. Las fichas con ?id= llevan noindex: la que cuenta es
+# la de su dirección propia (/creador/<nombre>), que está en el mapa del sitio.
+# En testweb el servidor manda X-Robots-Tag: noindex, así que no se indexa.
+User-agent: *
+Allow: /
+
+Sitemap: https://vocesdeizquierda.com/sitemap.xml

@@ -145,6 +145,12 @@ class FirmaDeAppTest {
         assertFalse(FiltroDeApp.exenta("/api/publicos"));
         assertFalse(FiltroDeApp.exenta("/api/publicaciones"), "las novedades de la app siguen pidiéndola");
         assertFalse(FiltroDeApp.exenta("/api/publicaciones/en-vivo"));
+
+        // La cuenta del sitio tiene su propio filtro (origen y App Check con
+        // reCAPTCHA, ver cuentaweb/FiltroDeLaCuentaWeb).
+        assertTrue(FiltroDeApp.exenta("/api/web/cuenta"));
+        assertTrue(FiltroDeApp.exenta("/api/web/seguidos/creador/abc"));
+        assertFalse(FiltroDeApp.exenta("/api/webhook"));
     }
 
     @Test

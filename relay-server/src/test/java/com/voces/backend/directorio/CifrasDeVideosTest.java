@@ -29,10 +29,12 @@ class CifrasDeVideosTest {
     }
 
     @Test
-    @DisplayName("Los que YouTube devuelve quedan al día; los que no, conservan sus últimas cifras")
+    @DisplayName("Los que YouTube devuelve quedan al día; los que no, pierden sus cifras y se retiran")
     void aplicar() {
         Publicacion uno = video("uno", 5L);
+        uno.setTitulo("Título de hace un mes");
         Publicacion borrado = video("borrado", 700L);
+        borrado.setMeGusta(30L);
         Instant ahora = Instant.parse("2026-10-16T20:00:00Z");
 
         CifrasDeVideos.Resultado r = CifrasDeVideos.aplicar(List.of(uno, borrado),
@@ -43,10 +45,50 @@ class CifrasDeVideosTest {
 
         assertEquals(1200L, uno.getVistas());
         assertEquals(ahora, uno.getCifrasEn());
+        assertEquals("t", uno.getTitulo(), "el título de ahora en YouTube");
+        assertEquals(Publicacion.OK, uno.getEstado());
 
-        assertEquals(700L, borrado.getVistas(), "lo último que se supo de él");
+        assertNull(borrado.getVistas(), "las reglas de YouTube no dejan quedarse con sus cifras");
+        assertNull(borrado.getMeGusta());
         assertNull(borrado.getEspectadores(), "ya nadie lo está viendo en directo");
         assertEquals(ahora, borrado.getCifrasEn(), "para no preguntar por él hasta su siguiente turno");
+        assertEquals(Publicacion.RETIRADO, borrado.getEstado(), "como cuando WebSub avisa que se borró");
+    }
+
+    @Test
+    @DisplayName("Un video que el equipo movió a otro lado se queda movido aunque YouTube ya no lo tenga")
+    void movidoSeQuedaMovido() {
+        Publicacion movido = video("movido", 900L);
+        movido.setEstado(Publicacion.MOVIDO);
+        movido.setDestinoUrl("https://ejemplo.org/video");
+
+        CifrasDeVideos.aplicar(List.of(movido), Map.of(), Instant.parse("2026-10-16T20:00:00Z"));
+
+        assertEquals(Publicacion.MOVIDO, movido.getEstado());
+        assertNull(movido.getVistas());
+    }
+
+    @Test
+    @DisplayName("Ningún video espera más de 30 días para volver a pedirse")
+    void refrescarAntesDeLos30Dias() {
+        assertTrue(CifrasDeVideos.REFRESCAR.compareTo(Publicacion.CIFRAS_VIGENTES) < 0);
+        assertTrue(Publicacion.CIFRAS_VIGENTES.toDays() <= 30, "Developer Policies III.E.4");
+    }
+
+    @Test
+    @DisplayName("La app y el sitio no enseñan vistas de más de 30 días")
+    void vistasVigentes() {
+        Instant ahora = Instant.parse("2026-12-06T12:00:00Z");
+        Publicacion p = video("v", 4500L);
+
+        p.setCifrasEn(ahora.minus(Duration.ofDays(29)));
+        assertEquals(4500L, p.vistasVigentes(ahora));
+
+        p.setCifrasEn(ahora.minus(Duration.ofDays(31)));
+        assertNull(p.vistasVigentes(ahora));
+
+        p.setCifrasEn(null);
+        assertNull(p.vistasVigentes(ahora), "sin fecha no se sabe de cuándo son");
     }
 
     private static Publicacion reciente(String id, Instant publicado, Instant cifras) {

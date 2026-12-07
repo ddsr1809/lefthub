@@ -27,8 +27,43 @@ public record RelayProperties(
         @DefaultValue Apps apps,
         @DefaultValue Chat chat,
         @DefaultValue Datos datos,
-        @DefaultValue LlaveDeApp llaveDeApp
+        @DefaultValue LlaveDeApp llaveDeApp,
+        @DefaultValue Sitio sitio,
+        @DefaultValue Web web
 ) {
+
+    /**
+     * Entrar con Google en el sitio (hito 6). Ver cuentaweb/CuentaWeb.
+     *
+     * @param appCheckApp  el ID de la app web de Firebase (1:123:web:abc)
+     *                     cuyo App Check (reCAPTCHA Enterprise) se acepta en
+     *                     /api/web. Va aparte de APP_CHECK_APPS: un token de
+     *                     la web no sirve en las rutas de la app, ni al
+     *                     revés. Vacío = la web no se comprueba.
+     * @param cookieSegura si la cookie de la sesión lleva Secure. Solo se
+     *                     apaga en local, donde el servidor habla http.
+     */
+    public record Web(
+            @DefaultValue("") String appCheckApp,
+            @DefaultValue("true") boolean cookieSegura
+    ) {}
+
+    /**
+     * El sitio vocesdeizquierda.com, para las páginas que arma el servidor:
+     * las fichas con su vista previa y el mapa del sitio (ver
+     * publico/PaginasDelSitio).
+     *
+     * @param url     la dirección del sitio, sin barra al final: con ella se
+     *                escriben canonical, og:url y el mapa del sitio.
+     * @param carpeta la carpeta web/ del clon del sitio, montada en el
+     *                contenedor. De ahí salen las páginas de las fichas.
+     *                Vacía = se usa una página mínima que manda a la ficha
+     *                de siempre (?id=).
+     */
+    public record Sitio(
+            @DefaultValue("https://vocesdeizquierda.com") String url,
+            @DefaultValue("") String carpeta
+    ) {}
 
     /**
      * Que solo la app original hable con la API. Ver seguridad/FiltroDeApp.

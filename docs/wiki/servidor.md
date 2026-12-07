@@ -12,7 +12,8 @@ El servidor es una app Spring Boot 3.4.1 en Java 21 con PostgreSQL 17, Flyway y 
 | `directorio` | Creadores, medios (productoras), canales, publicaciones, perfil, favoritos, etiquetas, versiones, réplica a testing, borrado masivo, fotos |
 | `push` | Envía notificaciones por FCM HTTP v1 a topics, un solo mensaje por video con condición «sigue a A o B» |
 | `auth` | Sesión anónima por dispositivo, entrar con Google o Apple, JWT de 30 días |
-| `cuenta` | Reportes de contenido y borrado de cuenta (revoca Apple) |
+| `cuenta` | Reportes de contenido y borrado de cuenta (revoca Apple, `BorradoDeCuenta`, el mismo desde la app y desde el sitio) |
+| `cuentaweb` | La cuenta en el sitio (hito 6): entrar con Google, seguir, videos vistos, salir y borrar, en `/api/web`. Su filtro (origen y App Check con reCAPTCHA) y su cookie. Ver [Seguridad](seguridad.md#cuenta-en-el-sitio) |
 | `youtube` | «¿Estoy suscrito en YouTube?» con token `youtube.readonly` de un solo uso |
 | `anuncios` | Folios de regalo y compras de Google Play para quitar anuncios |
 | `chat` | Chat persona–equipo guardado y cifrado con AES-256-GCM |
@@ -21,7 +22,7 @@ El servidor es una app Spring Boot 3.4.1 en Java 21 con PostgreSQL 17, Flyway y 
 | `stickers` | Paquetes de stickers por creador (WebP 512×512) |
 | `avisos` | Notificaciones que el equipo manda desde el panel, con historial |
 | `version` | `/api/servidor`, mantenimiento (503), versión mínima y bajas por versión (426) |
-| `publico` | API de solo lectura del sitio vocesdeizquierda.com, sin cuenta: directorio, novedades, en vivo, lo más visto, fichas y totales, con caché |
+| `publico` | API de solo lectura del sitio vocesdeizquierda.com, sin cuenta: directorio, novedades, en vivo, lo más visto, fichas y totales, con caché. También las fichas con dirección propia y vista previa, y el mapa del sitio (`PaginasDelSitio`, `PaginaDeFicha`, `Direcciones`, `MapaDelSitio`) |
 | `acceso` | Último acceso por cuenta, país y ASN con bases DB-IP locales, posibles bots |
 | `seguridad` | Datos personales cifrados en la base (correo, IP, token de Apple, compras), huella del teléfono, cierre de sesiones, límite de entradas por IP, limpieza de IPs viejas, y la llave de la app (firma + App Check). Ver [Seguridad](seguridad.md) |
 
@@ -36,7 +37,8 @@ El servidor es una app Spring Boot 3.4.1 en Java 21 con PostgreSQL 17, Flyway y 
 | Cuenta | `POST /api/reportes`, `DELETE /api/cuenta`, `POST /api/cuenta/cerrar-sesiones` |
 | Funciones | `/api/youtube/suscripciones`, `/api/anuncios/folio`, `/api/anuncios/compra`, `/api/chat/*`, `/api/recomendaciones`, `/api/editor/*`, `/api/stickers/*`, `/api/fotos/{id}` |
 | Panel | `/api/admin/*` (requiere `es_admin`) |
-| Sitio (sin cuenta, solo GET) | `/api/publico/directorio`, `/novedades[?limite=]`, `/cortos`, `/en-vivo`, `/lo-mas-visto?periodo=hoy\|semana`, `/creadores/{id}`, `/medios/{id}`, `/canales/{id}`, `/totales`. Ver [Seguridad](seguridad.md#api-pública-del-sitio) |
+| Sitio (sin cuenta, solo GET) | `/api/publico/directorio`, `/novedades[?limite=]`, `/cortos`, `/en-vivo`, `/lo-mas-visto?periodo=hoy\|semana`, `/creadores/{id}`, `/medios/{id}`, `/canales/{id}`, `/totales`. Páginas (las pide Apache): `/api/publico/pagina/creador/{slug}[?idioma=en]`, `/pagina/medio/{slug}`, `/sitemap.xml`. Ver [Seguridad](seguridad.md#api-pública-del-sitio) |
+| Cuenta en el sitio (cookie `voces_web`) | `POST /api/web/entrar`, `GET/DELETE /api/web/cuenta`, `PUT/DELETE /api/web/seguidos/{creador\|medio\|canal}/{id}`, `PUT /api/web/vistos/{videoId}`, `POST /api/web/vistos`, `POST /api/web/salir`. Ver [Seguridad](seguridad.md#cuenta-en-el-sitio) |
 | Internas | `/websub`, `/internal/renovar`, `/internal/replica/*`, `/internal/versiones/*`, `GET /api/servidor`, `/actuator/health` |
 
 Las apps mandan `X-App-Version` y `X-App-Plataforma` en cada petición; el servidor anota la versión de cada cuenta.
@@ -50,7 +52,9 @@ Las apps mandan `X-App-Version` y `X-App-Plataforma` en cada petición; el servi
 | Títulos de canales | cada 10 min | Nombre real del canal desde YouTube (1 unidad por 50) |
 | Revisión de videos | cada 10 min | Completar duración y miniatura; reclasificar Shorts |
 | Repescar pendientes | cada 15 min | Reintentar suscripciones al hub que no se verificaron |
-| Cifras de videos | cada 30 min | Vistas y «me gusta»: 2 días cada 30 min, 1 mes cada 6 h, resto cada 3 días |
+| Cifras de videos | cada 20 min | Vistas, «me gusta», título y miniatura: los de 7 días cada 20 min, cualquier otro a los 25 días (reglas de YouTube: no más de 30). El que YouTube ya no tiene pierde sus cifras y se retira |
+| Guardar visitas del sitio | cada minuto | Suma en `visitas_del_sitio` lo que juntó en memoria `visitas/ContadorDeVisitas` |
+| Limpiar visitas del sitio | diario 04:45 (Hermosillo) | Borra los totales de hace más de 400 días |
 | Bases DB-IP | cada 12 h | País y compañía de internet de cada IP |
 | Purgar suscripciones YouTube | diario 03:30 | Borrar lo que lleve 30 días sin refrescarse |
 | Renovar WebSub | 04:00 cada 4 días (Hermosillo) | El arrendamiento del hub dura 10 días |
@@ -97,9 +101,13 @@ Tablas centrales: `usuarios`, `creadores`, `productoras`, `canales`, `canales_cr
 | `DATOS_DIAS_IP` | Días sin abrir la app tras los que se borra la IP (90; 0 = nunca) |
 | `APP_LLAVES` | Llave de la firma de la app, `1:base64`; la misma va en `android/firma.properties`. Ver [Seguridad](seguridad.md#llave-de-la-app) |
 | `APP_CHECK_PROYECTO`, `APP_CHECK_APPS` | Número del proyecto de Firebase y apps aceptadas para App Check |
+| `APP_CHECK_WEB_APP` | La app web de Firebase del sitio (`1:1025901070678:web:…`), cuyo App Check con reCAPTCHA se acepta en `/api/web`. No va en `APP_CHECK_APPS`. Vacío = el sitio no se comprueba. Ver [Sitio](sitio.md#cuentas-en-el-sitio-hito-6) |
+| `WEB_COOKIE_SEGURA` | La cookie de la sesión del sitio lleva `Secure` (`true`); solo `false` en local, con `http` |
 | `REPLICA_URL`, `REPLICA_TOKEN` | Copia de producción a testing |
 | `APP_VERSION_MINIMA_ANDROID`, `_IOS` | Versión mínima atendida; vacío = todas |
 | `CORS_ORIGENES` | Orígenes permitidos del panel |
-| `CORS_ORIGENES_PUBLICO` | Orígenes del sitio que leen `/api/publico` (vocesdeizquierda.com y www); vacío = ningún navegador |
+| `CORS_ORIGENES_PUBLICO` | Orígenes del sitio que leen `/api/publico` y usan `/api/web` (vocesdeizquierda.com y www); vacío = ningún navegador |
+| `SITIO_URL` | La dirección del sitio de ese ambiente, para canonical, og:url y `sitemap.xml`. Testing: `https://testweb.vocesdeizquierda.com` |
+| `SITIO_CARPETA_HOST` | La carpeta `web/` del clon del sitio en el VPS, montada de solo lectura en `/sitio`: de ahí salen las fichas. Producción: `/opt/vocesleft/web`; testing: `/opt/vocesleft-web-test/web`. `deploy-vps.sh` agrega las dos si faltan |
 | `APPLE_*` | Entrar con Apple y revocarlo al borrar la cuenta |
 | `FOTOS_API_KEY`, `PERFILES_API_KEY` | unavatar.io y microlink.io; sin clave, 25 al día |

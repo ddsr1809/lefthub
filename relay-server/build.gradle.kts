@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "com.voces"
-version = "1.0.23"
+version = "1.0.24"
 description = "Servidor de seguimiento de creadores"
 
 java {

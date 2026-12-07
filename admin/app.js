@@ -367,6 +367,7 @@
     anuncios: vistaAnuncios,
     apps: vistaApps,
     usuarios: vistaUsuarios,
+    sitio: vistaSitio,
     chat: vistaChat,
     administradores: vistaAdministradores
   };
@@ -1722,10 +1723,10 @@
       </div></section>`;
   }
 
-  // Las vistas de los videos de más de una semana ya no se ponen al día
-  // solas: el equipo las actualiza desde aquí cada cierto tiempo. La app las
-  // enseña en cada tarjeta de Novedades.
-  const AVISAR_VISTAS_DESPUES_DE_DIAS = 30;
+  // Las vistas de todos los videos se ponen al día solas: las de la última
+  // semana cada 20 minutos y las demás cada 25 días, porque las reglas de la
+  // API de YouTube no dejan pasar de 30 (hito 7). Desde aquí se pueden pedir
+  // todas de una vez. La app las enseña en cada tarjeta de Novedades.
 
   function tarjetaVistasDeTodos(t) {
     return `<section class="panel" id="vistasTodos">${contenidoVistasDeTodos(t)}</section>`;
@@ -1733,8 +1734,8 @@
 
   function contenidoVistasDeTodos(t) {
     const nunca = !t.ultimaCompleta;
-    const dias = nunca ? Infinity : (Date.now() - new Date(t.ultimaCompleta)) / 864e5;
-    const toca = dias >= AVISAR_VISTAS_DESPUES_DE_DIAS;
+    // Ya no hace falta recordarlo: se ponen al día solas.
+    const toca = false;
     const insignia = t.enMarcha
       ? '<span class="badge b-info">Actualizando…</span>'
       : nunca ? '<span class="badge b-warn">Nunca</span>'
@@ -1749,7 +1750,7 @@
       : '';
     return `<div class="panel-head"><h2>Vistas de todos los videos</h2>${insignia}</div>
       <div class="ajuste">
-        <p class="hint">La app enseña las vistas en cada video de Novedades. Las de la última semana se ponen al día solas; las de los demás, cuando las actualizas aquí. Hay ${plural(t.videos, 'video', 'videos')} de YouTube: pedir las vistas de todos cuesta unas ${plural(t.unidades, 'unidad', 'unidades')} de cuota (de 10,000 al día) y tarda poco.${toca && !t.enMarcha ? ` <b>${nunca ? 'Todavía no se han actualizado nunca.' : 'Hace más de ' + AVISAR_VISTAS_DESPUES_DE_DIAS + ' días que no se actualizan.'}</b>` : ''}</p>
+        <p class="hint">La app y el sitio enseñan las vistas en cada video. Se ponen al día solas: las de la última semana cada 20 minutos y las demás cada 25 días, junto con el título y la miniatura, porque las reglas de YouTube no dejan guardarlas más de 30. Un video que YouTube ya no tiene pierde sus vistas y se retira. Este botón las pide todas ahora. Hay ${plural(t.videos, 'video', 'videos')} de YouTube: pedir las vistas de todos cuesta unas ${plural(t.unidades, 'unidad', 'unidades')} de cuota (de 10,000 al día) y tarda poco.${toca && !t.enMarcha ? ` <b>${nunca ? 'Todavía no se han actualizado nunca.' : 'Hace más de ' + AVISAR_VISTAS_DESPUES_DE_DIAS + ' días que no se actualizan.'}</b>` : ''}</p>
         ${avance}${ultima}
         <p><button class="btn sm ${toca ? 'primary' : ''}" data-accion="cifras-de-todos" ${t.enMarcha ? 'disabled' : ''}>${t.enMarcha ? 'Actualizando…' : 'Actualizar las vistas de todos los videos'}</button></p>
       </div>`;
@@ -3066,6 +3067,79 @@
       <div class="barras-pie"><span>${esc(fmtDiaCorto(altas[0].dia))}</span><span>${total ? 'El mejor día: ' + num(pico) : 'Ninguna en este periodo'}</span><span>${esc(fmtDiaCorto(altas[altas.length - 1].dia))}</span></div>`;
   }
 
+  // ---------------------------------------------------------------------------
+  // Sitio: las visitas a vocesdeizquierda.com (hito 7)
+  // ---------------------------------------------------------------------------
+  const DIAS_SITIO = [7, 30, 90, 365];
+  const EQUIPOS_SITIO = { android: 'Android', iphone: 'iPhone o iPad', computadora: 'Computadora', otro: 'Otro' };
+  const IDIOMAS_SITIO = { es: 'Español', en: 'Inglés' };
+  const ORIGENES_SITIO = {
+    directo: 'Directo (escribió la dirección, un marcador o una app que no lo dice)',
+    google: 'Google', facebook: 'Facebook', whatsapp: 'WhatsApp', x: 'X (Twitter)', youtube: 'YouTube',
+    instagram: 'Instagram', tiktok: 'TikTok', telegram: 'Telegram', 'otro sitio': 'Otro sitio'
+  };
+
+  /** Una lista [{clave, cuenta}] del servidor, como la espera reparto(). */
+  const aMapa = (filas) => Object.fromEntries((filas || []).map((f) => [f.clave, f.cuenta]));
+  /** Las etiquetas de reparto() solo para lo que llegó, en el orden del servidor (de más a menos). */
+  const conNombres = (filas, nombres) => Object.fromEntries((filas || []).map((f) => [f.clave, nombres[f.clave] || f.clave]));
+
+  function graficaVisitas(dias) {
+    if (!dias.length) return '<div class="empty">Sin datos.</div>';
+    const pico = Math.max(...dias.map((d) => d.vistas));
+    const total = dias.reduce((s, d) => s + d.vistas, 0);
+    return `
+      <div class="barras" role="img" aria-label="${esc(plural(total, 'página vista', 'páginas vistas') + ' en ' + dias.length + ' días')}">
+        ${dias.map((d) => `<div class="col ${d.vistas ? '' : 'cero'}" title="${esc(fmtDiaCorto(d.dia) + ': ' + plural(d.vistas, 'página', 'páginas') + ', ' + plural(d.visitantes, 'persona', 'personas'))}"><i style="height:${d.vistas ? Math.max(4, Math.round((d.vistas / pico) * 100)) : 0}%"></i></div>`).join('')}
+      </div>
+      <div class="barras-pie"><span>${esc(fmtDiaCorto(dias[0].dia))}</span><span>${total ? 'El mejor día: ' + num(pico) : 'Ninguna visita en este periodo'}</span><span>${esc(fmtDiaCorto(dias[dias.length - 1].dia))}</span></div>`;
+  }
+
+  async function vistaSitio() {
+    const dias = estado.diasSitio || 30;
+    let r;
+    try {
+      r = await api('/api/admin/visitas?dias=' + dias);
+    } catch (e) {
+      if (e.estado !== 404) throw e;
+      main.innerHTML = '<div class="head"><div><h1>Sitio</h1></div></div><div class="panel"><div class="empty">Este servidor todavía no cuenta las visitas del sitio: llega con el hito 7.</div></div>';
+      return;
+    }
+    const hoy = r.porDia[r.porDia.length - 1] || { vistas: 0, visitantes: 0 };
+    const paginas = r.paginas.reduce((s, f) => s + f.cuenta, 0);
+    const llegadas = r.origenes.reduce((s, f) => s + f.cuenta, 0);
+    const equipos = r.dispositivos.reduce((s, f) => s + f.cuenta, 0);
+    const porPersona = r.visitantes ? (r.vistas / r.visitantes).toLocaleString('es-MX', { maximumFractionDigits: 1 }) : '0';
+
+    main.innerHTML = `
+      <div class="head"><div><h1>Sitio</h1><p class="sub">Visitas a <a href="https://vocesdeizquierda.com/" target="_blank" rel="noopener">vocesdeizquierda.com</a>, contadas por el servidor sin cookies. Solo hay totales por día: no se guarda la IP ni el navegador de nadie. No cuenta bots, vistas previas de las redes ni a quien pide «No rastrear». Los días van en hora de Hermosillo.</p></div>
+        <div class="toolbar"><div class="segmentos" role="tablist">${DIAS_SITIO.map((d) => `<button class="btn sm ${d === dias ? 'primary' : ''}" role="tab" aria-selected="${d === dias}" data-accion="dias-sitio" data-valor="${d}">${d === 365 ? 'Un año' : d + ' días'}</button>`).join('')}</div></div></div>
+      <div class="stack">
+        <div class="stats tres">
+          <div class="stat"><div class="k">Hoy</div><div class="v">${num(hoy.vistas)}</div><div class="n">${plural(hoy.vistas, 'página vista', 'páginas vistas')} por ${plural(hoy.visitantes, 'persona', 'personas')}</div></div>
+          <div class="stat"><div class="k">Páginas vistas</div><div class="v">${num(r.vistas)}</div><div class="n">en ${dias === 365 ? 'el último año' : 'los últimos ' + dias + ' días'} · ${porPersona} por persona al día</div></div>
+          <div class="stat"><div class="k">Personas</div><div class="v">${num(r.visitantes)}</div><div class="n">suma de cada día: quien vuelve otro día cuenta otra vez</div></div>
+        </div>
+        <section class="panel"><div class="panel-head"><h2>Páginas vistas por día</h2></div>
+          <div class="panel-body">${graficaVisitas(r.porDia)}</div></section>
+        <div class="dos">
+          <section class="panel"><div class="panel-head"><h2>Lo más visto</h2><span class="muted" style="font-size:13px">las ${r.paginas.length} páginas con más visitas</span></div>
+            <div class="panel-body">${r.paginas.length ? reparto('Página', aMapa(r.paginas), {}, paginas) : '<div class="empty">Todavía no hay visitas.</div>'}</div></section>
+          <section class="panel"><div class="panel-head"><h2>De dónde llegan</h2></div>
+            <div class="panel-body stack" style="gap:18px">
+              <div>${llegadas ? reparto('Al entrar al sitio', aMapa(r.origenes), conNombres(r.origenes, ORIGENES_SITIO), llegadas) : '<div class="empty">Todavía no hay llegadas.</div>'}</div>
+              <p class="hint" style="margin:0">WhatsApp casi nunca dice de dónde viene, así que esas visitas salen como «Directo». Para saber cuántas llegan por un enlace, agrégale <span class="mono">?utm_source=nombre</span>: sale aquí como «campaña: nombre».</p>
+            </div></section>
+        </div>
+        <div class="dos">
+          <section class="panel"><div class="panel-head"><h2>Con qué equipo</h2><span class="muted" style="font-size:13px">personas</span></div>
+            <div class="panel-body">${equipos ? reparto('Equipo', aMapa(r.dispositivos), conNombres(r.dispositivos, EQUIPOS_SITIO), equipos) : '<div class="empty">Sin datos.</div>'}</div></section>
+          <section class="panel"><div class="panel-head"><h2>Idioma</h2><span class="muted" style="font-size:13px">páginas</span></div>
+            <div class="panel-body">${r.vistas ? reparto('Idioma de la página', aMapa(r.idiomas), conNombres(r.idiomas, IDIOMAS_SITIO), r.vistas) : '<div class="empty">Sin datos.</div>'}</div></section>
+        </div>
+      </div>`;
+  }
+
   function reparto(titulo, mapa, etiquetas, total) {
     // Primero las opciones conocidas, en su orden; después cualquier valor
     // que el servidor tenga y este panel todavía no conozca.
@@ -3673,7 +3747,8 @@
     const suma = (campo) => h.reduce((s, x) => s + (x[campo] || 0), 0);
     const firma = { ok: suma('firmaOk'), falta: suma('firmaFalta'), mala: suma('firmaMala') + suma('firmaRepetida'), hora: suma('firmaHora') };
     const check = { ok: suma('appCheckOk'), falta: suma('appCheckFalta'), mala: suma('appCheckMalo'), otra: suma('appCheckSinVerificar') };
-    const rechazadas = suma('rechazadas');
+    const web = { ok: suma('webOk'), falta: suma('webFalta'), mala: suma('webMalo'), otra: suma('webSinVerificar') };
+    const rechazadas = suma('rechazadas') + suma('webRechazadas');
     return `<section class="panel"><div class="panel-head"><h2>Llave de la app</h2>
         ${rechazadas ? `<span class="badge b-warn">${num(rechazadas)} rechazadas en 24 h</span>` : ''}</div>
       <div class="panel-body">
@@ -3684,6 +3759,8 @@
           'La llave va dentro de la app. Frena a scripts y bots que llaman a la API sin la app, pero alguien decidido puede sacarla del APK.', ll.firma, firma)}
         ${bloqueLlave('appCheck', 'App Check (Play Integrity)',
           'Google confirma que es la app original, instalada desde Play en un teléfono real. No se puede falsificar copiando la app. Quedan fuera los teléfonos sin servicios de Google (algunos Huawei), con root, o la app instalada por fuera de Play.', ll.appCheck, check)}
+        ${ll.web ? bloqueLlave('web', 'App Check del sitio (reCAPTCHA)',
+          'Solo para quien entra con su cuenta en vocesdeizquierda.com: seguir, videos vistos. reCAPTCHA confirma que es un navegador de verdad en el sitio, no un script. Prueba menos que Play Integrity. Leer el sitio sin cuenta no pasa por aquí. Necesita APP_CHECK_WEB_APP en el servidor.', ll.web, web) : ''}
       </div></section>`;
   }
 
@@ -4734,6 +4811,12 @@
           break;
         }
 
+        case 'dias-sitio': {
+          estado.diasSitio = Number(b.dataset.valor) || 30;
+          await vistaSitio();
+          break;
+        }
+
         case 'ordenar-pubs': {
           const o = opcionesPub(), clave = b.dataset.valor;
           if (o.orden === clave) o.dir = o.dir === 'asc' ? 'desc' : 'asc';
@@ -4986,10 +5069,12 @@
 
         case 'modo-llave': {
           const cual = b.dataset.cual, valor = b.dataset.valor;
-          const nombre = cual === 'firma' ? 'la firma con la llave de la app' : 'App Check';
+          const nombre = cual === 'firma' ? 'la firma con la llave de la app' : cual === 'web' ? 'el App Check del sitio' : 'App Check';
           if (valor === 'exigir') {
             const ok = await confirmar('¿Exigir ' + nombre + '?',
-              'En las últimas 24 horas, ' + b.dataset.falla + ' de las peticiones no la traían bien: con esto dejarían de pasar. Las apps de versiones anteriores verán la pantalla de «actualiza la app». Si algo sale mal, vuelve a «Solo avisar» y en medio minuto todo pasa otra vez.',
+              'En las últimas 24 horas, ' + b.dataset.falla + ' de las peticiones no la traían bien: con esto dejarían de pasar. '
+                + (cual === 'web' ? 'En el sitio, quien no lo traiga no podrá entrar ni seguir a nadie (leer el sitio sigue igual).' : 'Las apps de versiones anteriores verán la pantalla de «actualiza la app».')
+                + ' Si algo sale mal, vuelve a «Solo avisar» y en medio minuto todo pasa otra vez.',
               'Exigir', true);
             if (!ok) break;
           }

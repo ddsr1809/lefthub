@@ -97,6 +97,26 @@ for clave in DATOS_LLAVES DATOS_INDICE APP_LLAVES; do
     echo "Creada $clave en $archivo_env. Guarda una copia aparte (o usa scripts/vps/respaldo-base.sh, que la incluye cifrada)."
   fi
 done
+# El sitio de este ambiente, para las fichas con direccion propia y el
+# sitemap.xml que arma el servidor (hito 5). Si faltan, se agregan con lo de
+# siempre: produccion lee el clon principal y testing el suyo.
+raiz_app="$(dirname "$(dirname "$archivo_env")")"
+case "$proyecto" in
+  *-test) sitio_url=https://testweb.vocesdeizquierda.com; sitio_dir="${raiz_app}-web-test/web" ;;
+  *)      sitio_url=https://vocesdeizquierda.com;         sitio_dir="${raiz_app}/web" ;;
+esac
+for par in "SITIO_URL=$sitio_url" "SITIO_CARPETA_HOST=$sitio_dir"; do
+  clave="${par%%=*}"
+  if ! grep -qE "^${clave}=.+" "$archivo_env"; then
+    if grep -q "^${clave}=" "$archivo_env"; then
+      sed -i "s|^${clave}=.*|${par}|" "$archivo_env"
+    else
+      printf '\n# Agregada por deploy-vps.sh (sitio, hito 5).\n%s\n' "$par" >> "$archivo_env"
+    fi
+    echo "Agregada $par en $archivo_env."
+  fi
+done
+
 chmod 600 "$archivo_env"
 
 # La variable exportada tiene prioridad sobre los archivos y permite validar el

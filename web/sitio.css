@@ -170,6 +170,24 @@ a { color: var(--enlace); text-underline-offset: 0.18em; }
   color: var(--acento-texto);
 }
 .ajuste[aria-pressed="true"]::before { content: "✓ "; }
+
+/* «Mi cuenta» (hito 6): un enlace con forma de botón, junto a los ajustes. */
+.cuenta-enlace {
+  display: inline-flex;
+  align-items: center;
+  min-height: 3rem;
+  padding: 0.5rem 1rem;
+  border: 2px solid var(--borde);
+  border-radius: 999px;
+  background: var(--superficie);
+  color: var(--texto);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+}
+.cuenta-enlace:hover { border-color: var(--suave); }
+.cuenta-enlace[aria-current="page"] { border-color: var(--acento); }
 .idioma {
   display: inline-flex;
   align-items: center;
@@ -386,6 +404,88 @@ a { color: var(--enlace); text-underline-offset: 0.18em; }
   line-height: 1.2;
 }
 
+/* --- Buscador y filtros (hito 4) ----------------------------------------- */
+.buscador { max-width: 46rem; }
+.buscador label { display: block; margin-bottom: 0.5rem; font-size: 1.125rem; font-weight: 800; }
+.buscador-fila { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.buscar-entrada {
+  flex: 1 1 15rem;
+  min-width: 0;
+  min-height: 3.5rem;
+  padding: 0.6rem 1rem;
+  border: 2px solid var(--borde);
+  border-radius: 1rem;
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+  font-size: 1.125rem;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.buscar-entrada:hover { border-color: var(--suave); }
+.buscar-entrada:focus { border-color: var(--foco); }
+/* La equis del navegador es muy chica: va el botón «Borrar». */
+.buscar-entrada::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+.buscar-borrar {
+  min-height: 3.5rem;
+  padding: 0.6rem 1.2rem;
+  border: 2px solid var(--borde);
+  border-radius: 999px;
+  background: var(--superficie-alta);
+  color: var(--texto);
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.buscar-borrar:hover { border-color: var(--acento); }
+.buscador-inicio { margin-top: 1.75rem; }
+
+.filtros { margin-bottom: 1.5rem; }
+.filtros > * + * { margin-top: 1.1rem; }
+.filtro .pestanas { margin-bottom: 0; }
+.filtro-titulo { margin-bottom: 0.5rem; color: var(--suave); font-size: 1rem; font-weight: 700; }
+.resultado { color: var(--suave); font-size: 1.0625rem; font-weight: 600; }
+.filtros > .resultado:empty { margin-top: 0; }
+
+.boton.secundario { border: 2px solid var(--borde); background: var(--superficie-alta); color: var(--texto); }
+.boton.secundario:hover { border-color: var(--acento); filter: none; }
+.vacio-acciones { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1rem; }
+.mostrar-mas { margin-top: 1.75rem; }
+
+/* --- Tarjetas del Inicio (hito 4) ----------------------------------------- */
+.tablero {
+  margin-top: clamp(2.25rem, 5vw, 3.25rem);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  gap: 1.25rem;
+  align-items: start;
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 1.25rem 1.25rem 0.75rem;
+  border: 1px solid var(--borde);
+  border-radius: 1.25rem;
+  background: var(--superficie);
+}
+/* En vivo va arriba y a todo lo ancho: es lo que cambia minuto a minuto.
+   Por dentro, dos columnas si caben. */
+.panel.en-vivo { grid-column: 1 / -1; border: 2px solid var(--vivo); }
+.panel.en-vivo .filas-video { max-width: none; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); }
+.panel > h2 { margin-bottom: 1rem; font-size: clamp(1.25rem, 2.6vw, 1.5rem); font-weight: 800; line-height: 1.2; }
+.panel-contenido { min-height: 5rem; }
+.panel .filas-video { gap: 0.5rem; }
+.panel .fila-video { background: var(--fondo); }
+.panel .fila-video img { width: 6.5rem; }
+.panel .fila-texto > span + span { margin-top: 0.1rem; }
+.panel-vacio, .panel-nota { color: var(--suave); font-size: 1.0625rem; }
+.panel-nota { margin-top: 0.75rem; font-weight: 600; }
+.panel .problema { margin-top: 0; }
+.ver-todo { display: inline-block; align-self: flex-start; padding-block: 0.7rem; margin-top: 0.25rem; font-weight: 800; line-height: 1.4; }
+.ver-todo::after { content: "\00a0→"; }
+
 /* --- Tarjetas de video -------------------------------------------------- */
 .tarjetas {
   display: grid;
@@ -501,7 +601,7 @@ a { color: var(--enlace); text-underline-offset: 0.18em; }
 .canal-botones { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 0.75rem; }
 .enlace-ficha { display: inline-flex; align-items: center; min-height: 3rem; margin-top: 0.25rem; font-weight: 700; }
 
-.filas-video { display: grid; gap: 0.6rem; max-width: 50rem; }
+.filas-video { display: grid; gap: 0.6rem; max-width: 50rem; margin: 0; padding: 0; list-style: none; }
 .fila-video {
   display: flex;
   align-items: center;
@@ -623,9 +723,14 @@ a { color: var(--enlace); text-underline-offset: 0.18em; }
   }
   .menu-app { display: none; }
   .columna { border-left: 0; }
-  /* Arriba: logo e idioma en un renglón y los ajustes en el siguiente. */
+  /* Arriba: logo e idioma en un renglón; abajo los ajustes y «Mi cuenta»
+     (el ::after es el salto de renglón). En casi todos los teléfonos «Mi
+     cuenta» no cabe junto a los ajustes con la letra de 19 px y baja a un
+     tercer renglón: mejor eso que achicar los botones. */
   .idioma { order: 2; }
-  .ajustes { order: 3; flex-basis: 100%; }
+  .arriba::after { content: ""; order: 3; flex-basis: 100%; height: 0; }
+  .ajustes { order: 4; }
+  .cuenta-enlace { order: 5; }
   /* Que la barra no tape el final de la página. */
   .columna { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
   .arriba { padding-block: 0.6rem; gap: 0.5rem 0.75rem; }
@@ -643,7 +748,64 @@ a { color: var(--enlace); text-underline-offset: 0.18em; }
   .cifras > div { padding: 1rem 1.1rem; }
 }
 
+/* --- La cuenta (hito 6, cuenta.js) -------------------------------------- */
+/* «Seguir» en las fichas: dice qué pasa al pulsarlo y si ya se sigue, con
+   palabras y una palomita, no solo con el color. */
+.seguir { margin-top: 1.25rem; }
+.seguir:empty { display: none; }
+.seguir .boton[aria-pressed="true"] {
+  border: 2px solid var(--acento);
+  background: var(--superficie-alta);
+  color: var(--texto);
+}
+.seguir .boton[aria-pressed="true"]::before { content: "✓ "; }
+.seguir .boton[aria-busy="true"] { opacity: 0.7; cursor: progress; }
+.seguir-nota { margin-top: 0.5rem; color: var(--suave); font-size: 0.9375rem; max-width: 36em; }
+.seguir-nota[data-tipo="problema"] { color: var(--texto); font-weight: 700; }
+
+/* «Ya lo viste» en las tarjetas y filas de videos. */
+.visto {
+  display: inline-block;
+  margin-bottom: 0.25rem;
+  padding: 0.1rem 0.6rem;
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+  background: var(--superficie-alta);
+  color: var(--texto);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.fila-texto .visto { align-self: flex-start; }
+
+/* La página «Mi cuenta». */
+.cuenta-entrar {
+  max-width: 40rem;
+  padding: 1.5rem 1.6rem 1.75rem;
+  border: 1px solid var(--borde);
+  border-radius: 1rem;
+  background: var(--superficie);
+}
+.cuenta-entrar p { max-width: 36em; }
+.cuenta-entrar p + p { margin-top: 0.75rem; }
+.boton-google { margin-top: 1.25rem; min-height: 3rem; }
+.cuenta-letra-chica { margin-top: 1.25rem; color: var(--suave); font-size: 0.9375rem; }
+.cuenta-quien { font-size: 1.125rem; overflow-wrap: anywhere; }
+.cuenta-grupo { margin: 1.25rem 0 0.6rem; font-size: 1.125rem; }
+.cuenta-grupo:first-child { margin-top: 0; }
+.cuenta-acciones { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1rem; }
+.cuenta-aviso {
+  max-width: 40rem;
+  margin-top: 1rem;
+  padding: 1rem 1.25rem;
+  border-left: 4px solid var(--acento);
+  border-radius: 0.5rem;
+  background: var(--superficie);
+}
+.cuenta-peligro { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--borde); max-width: 40rem; }
+.cuenta-peligro p { color: var(--suave); }
+.cuenta-peligro .boton { margin-top: 0.75rem; }
+
 @media print {
-  .menu, .ajustes, .saltar, .aviso-pruebas { display: none; }
+  .menu, .ajustes, .cuenta-enlace, .seguir, .saltar, .aviso-pruebas { display: none; }
   .cuerpo { display: block; }
 }

@@ -7,7 +7,7 @@
 (function () {
   var CLAVE = 'idioma';
   // Secciones a las que se enlaza desde fuera y cambian de nombre en inglés.
-  var ANCLAS = { '#borrar-cuenta': '#delete-account' };
+  var ANCLAS = { '#borrar-cuenta': '#delete-account', '#cuenta-en-el-sitio': '#account-on-the-site' };
 
   function elegido() {
     try { return localStorage.getItem(CLAVE); } catch (e) { return null; }

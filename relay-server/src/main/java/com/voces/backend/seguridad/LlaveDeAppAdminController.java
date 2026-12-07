@@ -50,11 +50,11 @@ public class LlaveDeAppAdminController {
      * @param cuentas cuántas cuentas, de las que abrieron la app en 7 días,
      *                trajeron cada cosa en su última petición
      */
-    public record Estado(Comprobacion firma, Comprobacion appCheck, List<CifrasDeLaApp.Hora> horas,
-                         RegistroDeLlaves.Resumen cuentas) {}
+    public record Estado(Comprobacion firma, Comprobacion appCheck, Comprobacion web,
+                         List<CifrasDeLaApp.Hora> horas, RegistroDeLlaves.Resumen cuentas) {}
 
-    /** Lo que manda el panel. Un campo vacío deja ese modo como está. */
-    public record Cambio(String firma, String appCheck) {}
+    /** Lo que manda el panel. Un campo vacío deja ese modo como está. web: el App Check del sitio. */
+    public record Cambio(String firma, String appCheck, String web) {}
 
     @GetMapping
     public Estado estado() {
@@ -62,6 +62,7 @@ public class LlaveDeAppAdminController {
         return new Estado(
                 new Comprobacion(firma.configurada(), m.firma().nombre()),
                 new Comprobacion(appCheck.configurado(), m.appCheck().nombre()),
+                new Comprobacion(appCheck.webConfigurado(), m.web().nombre()),
                 cifras.ultimas(),
                 registro.resumen(DIAS_POR_CUENTA));
     }
@@ -70,6 +71,7 @@ public class LlaveDeAppAdminController {
     public Estado cambiar(@RequestBody Cambio cambio) {
         Modo f = leer(cambio.firma(), "firma");
         Modo a = leer(cambio.appCheck(), "App Check");
+        Modo w = leer(cambio.web(), "App Check del sitio");
         if (f == Modo.EXIGIR && !firma.configurada()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "No se puede exigir la firma: falta APP_LLAVES en el .env del servidor.");
@@ -78,7 +80,11 @@ public class LlaveDeAppAdminController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "No se puede exigir App Check: falta APP_CHECK_PROYECTO en el .env del servidor.");
         }
-        modos.poner(f, a);
+        if (w == Modo.EXIGIR && !appCheck.webConfigurado()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "No se puede exigir el App Check del sitio: falta APP_CHECK_WEB_APP o APP_CHECK_PROYECTO en el .env del servidor.");
+        }
+        modos.poner(f, a, w);
         log.info("Modos de la llave de la app cambiados por {}", Sesion.exigir());
         return estado();
     }
