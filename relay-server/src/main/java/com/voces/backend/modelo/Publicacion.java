@@ -139,6 +139,21 @@ public class Publicacion {
     public Instant getCifrasEn() { return cifrasEn; }
     public void setCifrasEn(Instant cifrasEn) { this.cifrasEn = cifrasEn; }
 
+    /**
+     * Hasta cuándo valen unas cifras de YouTube. Las reglas de la API
+     * (Developer Policies III.E.4) no dejan guardar ni enseñar estadísticas
+     * de más de 30 días sin volver a pedirlas. CifrasDeVideos las vuelve a
+     * pedir antes (ver CifrasDeVideos.REFRESCAR); esto es la red por si esa
+     * pasada no pudo: lo que ven la app y el sitio pasa por vistasVigentes.
+     */
+    public static final java.time.Duration CIFRAS_VIGENTES = java.time.Duration.ofDays(30);
+
+    /** Las vistas, si se pidieron hace menos de {@link #CIFRAS_VIGENTES}; si no, null. */
+    public Long vistasVigentes(Instant ahora) {
+        if (vistas == null || cifrasEn == null) return null;
+        return cifrasEn.isAfter(ahora.minus(CIFRAS_VIGENTES)) ? vistas : null;
+    }
+
     public Instant getDatosRevisadosEn() { return datosRevisadosEn; }
     public void setDatosRevisadosEn(Instant datosRevisadosEn) { this.datosRevisadosEn = datosRevisadosEn; }
 

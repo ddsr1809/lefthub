@@ -39,10 +39,11 @@ import java.util.concurrent.locks.ReentrantLock;
  *       <b>al abrir la app</b>: cuando alguien pide Novedades, las de sus
  *       videos recientes se piden otra vez si tienen más de
  *       {@link #AL_ABRIR} ({@link #alAbrirLaApp}).</li>
- *   <li><b>Los demás</b>: solo a mano, desde el panel, con «Actualizar las
- *       vistas de todos los videos» ({@link #empezarTodos()}). El panel dice
- *       cuándo se hizo por última vez. Un video que nunca ha tenido cifras se
- *       pide en la pasada programada aunque sea viejo, una sola vez.</li>
+ *   <li><b>Los demás</b>: en la misma pasada programada, cuando sus cifras
+ *       cumplen {@link #REFRESCAR}, y cuando se quiera desde el panel, con
+ *       «Actualizar las vistas de todos los videos» ({@link #empezarTodos()}).
+ *       Un video que nunca ha tenido cifras se pide en la pasada programada
+ *       aunque sea viejo.</li>
  *   <li>Lo que el panel tiene en pantalla, con «Actualizar cifras», y la
  *       ficha de un video en el panel, al abrirla.</li>
  * </ul>
@@ -52,7 +53,25 @@ import java.util.concurrent.locks.ReentrantLock;
  * 900 más en un día con la app abierta todo el tiempo. Actualizar todos
  * cuesta una unidad por cada 50 videos.
  *
- * Solo lee. No cambia título, tipo ni nada de lo que ve la app.
+ * <h2>Las reglas de la API de YouTube (hito 7)</h2>
+ *
+ * Lo que se guarda de YouTube sin la autorización de nadie (título,
+ * descripción, miniatura, vistas) no puede pasar de 30 días sin volver a
+ * pedirse (Developer Policies III.E.4). Por eso:
+ *
+ * <ul>
+ *   <li>cada video se vuelve a pedir a los {@link #REFRESCAR}, aunque sea
+ *       viejo. Con 10 000 videos son unas 200 unidades cada 25 días;</li>
+ *   <li>cada vez que se piden las cifras se ponen también el título, la
+ *       descripción y la miniatura de ahora ({@link YouTubeClient.DetalleDeVideo#copiarDatos});</li>
+ *   <li>un video que YouTube ya no tiene (borrado o privado) pierde sus
+ *       cifras y se marca retirado, igual que cuando WebSub avisa que se
+ *       borró. Uno que el equipo movió a otro lado se queda movido;</li>
+ *   <li>si esto no pudo correr, la app y el sitio no enseñan vistas de más
+ *       de 30 días (Publicacion.vistasVigentes).</li>
+ * </ul>
+ *
+ * No cambia el tipo de video ni nada que el equipo haya decidido.
  */
 @Service
 public class CifrasDeVideos {
@@ -61,6 +80,14 @@ public class CifrasDeVideos {
 
     /** Hasta qué edad un video es «reciente»: el mismo plazo que «Lo más visto» de la semana. */
     public static final Duration RECIENTE = Duration.ofDays(7);
+
+    /**
+     * A esta edad se vuelven a pedir las cifras y los datos de cualquier
+     * video: cinco días de margen antes de los 30 de las reglas de YouTube,
+     * por si la cuota o la red fallan unos días. Lo usa la consulta
+     * Repositorios.Publicaciones.porActualizarCifras.
+     */
+    public static final Duration REFRESCAR = Duration.ofDays(25);
 
     /** Cada cuánto se piden las de los recientes. */
     static final int CADA_MINUTOS = 20;
@@ -346,11 +373,14 @@ public class CifrasDeVideos {
     record Resultado(int actualizados, int noExisten) {}
 
     /**
-     * Pone a cada video lo que contestó YouTube.
+     * Pone a cada video lo que contestó YouTube: sus cifras y sus datos de
+     * ahora (título, descripción, miniatura).
      *
-     * Uno que no viene en la respuesta se borró o se hizo privado: conserva
-     * las últimas cifras que tuvo, y se apunta la hora para no volver a
-     * preguntar por él hasta su siguiente turno.
+     * Uno que no viene en la respuesta se borró o se hizo privado. Las reglas
+     * de la API no dejan quedarse con sus cifras, así que se borran, y se
+     * marca retirado, como cuando WebSub avisa que se borró: deja de salir en
+     * la app y en el sitio. Si el equipo ya lo había movido a otro lado, se
+     * queda movido. Se apunta la hora para no volver a preguntar por él.
      */
     static Resultado aplicar(List<Publicacion> pedidos, Map<String, YouTubeClient.DetalleDeVideo> detalles,
                              Instant ahora) {
@@ -359,11 +389,16 @@ public class CifrasDeVideos {
         for (Publicacion p : pedidos) {
             YouTubeClient.DetalleDeVideo d = detalles.get(p.getVideoId());
             if (d == null) {
+                p.setVistas(null);
+                p.setMeGusta(null);
+                p.setComentarios(null);
                 p.setEspectadores(null);
                 p.setCifrasEn(ahora);
+                if (Publicacion.OK.equals(p.getEstado())) p.setEstado(Publicacion.RETIRADO);
                 noExisten++;
             } else {
                 d.copiarCifras(p, ahora);
+                d.copiarDatos(p);
                 actualizados++;
             }
         }

@@ -329,6 +329,7 @@ public class SitioService {
      * campos internos (estado, reportes, avisos).
      */
     static List<PublicoDtos.Video> videos(List<Publicacion> lista, Catalogo.Vista vista, Slugs slugs) {
+        Instant ahora = Instant.now();
         return lista.stream().map(p -> {
             Canal canal = vista.canal(p.getCanalId());
             Productora medio = canal != null ? vista.productoraVisible(canal.getProductoraId()) : null;
@@ -346,7 +347,8 @@ public class SitioService {
                     movido ? p.getDestinoUrl() : p.getUrl(),
                     movido && p.getDestinoPlataforma() != null ? p.getDestinoPlataforma() : p.getPlataforma(),
                     p.getTipo(), p.getDirecto(), p.isEnVivo(), movido, p.getPublicadoEn(),
-                    p.getVistas(), p.getDuracionSegundos(),
+                    // Solo si son de los últimos 30 días: reglas de la API de YouTube.
+                    p.vistasVigentes(ahora), p.getDuracionSegundos(),
                     p.getCreadorId(), creador != null ? slugs.creadores().get(creador.getId()) : null,
                     nombre, p.getCanalId(),
                     medio != null ? medio.getId() : null,

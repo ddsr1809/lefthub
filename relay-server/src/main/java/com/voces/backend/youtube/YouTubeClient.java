@@ -179,7 +179,25 @@ public class YouTubeClient {
             p.setEspectadores("en_vivo".equals(directo) ? espectadores : null);
             p.setCifrasEn(ahora);
         }
+
+        /**
+         * Le pone al video el título, la descripción y la miniatura que tiene
+         * ahora en YouTube. Las reglas de la API no dejan guardarlos más de
+         * 30 días sin volver a pedirlos (ver directorio/CifrasDeVideos), y si
+         * el canal cambió el título, así se ve el nuevo.
+         *
+         * Lo que YouTube no manda no se toca: sin título en la respuesta queda
+         * el de siempre, y sin miniatura, la que había.
+         */
+        public void copiarDatos(Publicacion p) {
+            if (titulo != null && !titulo.isBlank() && !SIN_TITULO.equals(titulo)) p.setTitulo(titulo);
+            if (descripcion != null) p.setDescripcion(descripcion.isEmpty() ? null : descripcion);
+            if (miniatura != null) p.setMiniaturaUrl(miniatura);
+        }
     }
+
+    /** El título que se pone cuando YouTube no manda ninguno. */
+    static final String SIN_TITULO = "Video nuevo";
 
     /**
      * Lo que se le pide a videos.list. Pedir más partes no cuesta más: la
@@ -263,7 +281,7 @@ public class YouTubeClient {
 
         return new DetalleDeVideo(
                 videoId,
-                textoODefecto(snippet, "title", "Video nuevo"),
+                textoODefecto(snippet, "title", SIN_TITULO),
                 recortar(texto(snippet, "description"), 1500),
                 texto(snippet, "channelId"),
                 texto(snippet, "channelTitle"),
