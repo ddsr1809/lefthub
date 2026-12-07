@@ -15,8 +15,11 @@
 #             (el mismo clon del panel /admin: tambien se actualiza)
 #
 # 1. Trae lo ultimo de su rama solo si se puede avanzar sin fusionar
-#    (git merge --ff-only). Si el clon tiene cambios hechos a mano, esta en
-#    otra rama o se aparto de GitHub, se detiene y lo dice: no pisa nada.
+#    (git merge --ff-only). Si el clon quedo en otra rama (alguien hizo un
+#    checkout a mano), se pasa solo a la suya y lo avisa, siempre que no
+#    pierda nada: sin archivos cambiados a mano y sin commits que no esten en
+#    GitHub. Si tiene algo de eso, o se aparto de GitHub, se detiene y lo
+#    dice: no pisa nada.
 # 2. Corre scripts/vps/instalar-web.sh de ese mismo clon, que se puede repetir
 #    sin riesgo: deja al dia las reglas de Apache de las fichas y del mapa
 #    del sitio, y recarga Apache.
@@ -75,9 +78,6 @@ alto() { printf '::error::%s\n' "$*" >&2; exit 1; }
 # -----------------------------------------------------------------------------
 if [[ -d "$clon/.git" ]]; then
   paso "Actualizando $clon (rama $rama)"
-  actual="$(git -C "$clon" rev-parse --abbrev-ref HEAD)"
-  [[ "$actual" == "$rama" ]] \
-    || alto "$clon esta en la rama $actual y no en $rama. Revisalo a mano: git -C $clon status"
 
   # Los .env y demas archivos que no estan en Git no cuentan; lo que si
   # cuenta es un archivo del repositorio cambiado a mano en el VPS.
@@ -85,6 +85,28 @@ if [[ -d "$clon/.git" ]]; then
   if [[ -n "$cambios" ]]; then
     printf '%s\n' "$cambios" >&2
     alto "$clon tiene cambios hechos a mano (arriba). No se actualiza para no pisarlos. Guardalos o descartalos y vuelve a lanzar el pipeline."
+  fi
+
+  actual="$(git -C "$clon" rev-parse --abbrev-ref HEAD)"
+  if [[ "$actual" != "$rama" ]]; then
+    # Alguien dejo el clon en otra rama (o en un commit suelto). Se vuelve a
+    # la suya solo si no se pierde nada: ni lo que tiene ahora ni lo que
+    # tuviera su rama local deben tener commits que falten en GitHub.
+    git -C "$clon" fetch --quiet origin
+    git -C "$clon" rev-parse --verify --quiet "refs/remotes/origin/$rama" >/dev/null \
+      || alto "En GitHub no existe la rama $rama. Revisalo a mano: git -C $clon status"
+    propios="$(git -C "$clon" rev-list --oneline HEAD --not --remotes=origin | head -20)"
+    if git -C "$clon" rev-parse --verify --quiet "refs/heads/$rama" >/dev/null; then
+      propios="$propios$(git -C "$clon" rev-list --oneline "refs/heads/$rama" --not --remotes=origin | head -20)"
+    fi
+    if [[ -n "$propios" ]]; then
+      printf '%s\n' "$propios" >&2
+      alto "$clon esta en $actual y no en $rama, y tiene commits que no estan en GitHub (arriba). No se cambia de rama para no perderlos. Revisalo a mano: git -C $clon status"
+    fi
+    git -C "$clon" checkout --quiet -B "$rama" "origin/$rama"
+    git -C "$clon" branch --quiet --set-upstream-to="origin/$rama" "$rama"
+    [[ "$actual" != "HEAD" ]] || actual="un commit suelto"
+    echo "::warning::$clon estaba en $actual y no en $rama: se paso a $rama (no tenia cambios ni commits propios)."
   fi
 
   antes="$(git -C "$clon" rev-parse --short HEAD)"

@@ -202,7 +202,7 @@ El pipeline lo actualiza con cada push a `testing` que toque el sitio y, si toda
 
 `scripts/actualizar-sitio.sh` entra por SSH con las mismas variables que `deploy-vps.sh` y:
 
-1. trae lo último de la rama con `git merge --ff-only`. **Se detiene sin tocar nada** si el clon está en otra rama, si tiene archivos del repositorio cambiados a mano (los `.env` no cuentan) o si tiene commits que no están en GitHub. El error dice qué pasó; se arregla a mano y se vuelve a lanzar.
+1. trae lo último de la rama con `git merge --ff-only`. **Se detiene sin tocar nada** si tiene archivos del repositorio cambiados a mano (los `.env` y `runtime/` no cuentan) o commits que no están en GitHub. El error dice qué pasó; se arregla a mano y se vuelve a lanzar. Si el clon quedó en otra rama o en un commit suelto (alguien hizo un `checkout` a mano) pero no tiene nada de eso, se pasa solo a su rama y lo deja como aviso amarillo en el pipeline: así pasó en diciembre de 2026, cuando el clon de producción estaba en `development`.
 2. corre `instalar-web.sh` de ese mismo clon, que deja al día las reglas de Apache y lo recarga.
 3. comprueba que `/` y `/sitemap.xml` respondan 200 por HTTPS en el propio VPS. Si no, el trabajo falla con la ruta a revisar.
 
