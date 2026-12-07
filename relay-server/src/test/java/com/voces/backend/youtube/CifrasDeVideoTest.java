@@ -97,6 +97,29 @@ class CifrasDeVideoTest {
     }
 
     @Test
+    @DisplayName("Los datos del video se ponen al día; lo que YouTube no manda no se toca")
+    void copiarDatos() throws Exception {
+        Publicacion p = new Publicacion();
+        p.setTitulo("El título de cuando llegó");
+        p.setDescripcion("Descripción vieja");
+        p.setMiniaturaUrl("https://i.ytimg.com/vi/abc/hqdefault.jpg");
+
+        YouTubeClient.aDetalle("abc", json("""
+                {'id':'abc','snippet':{'title':'El título de ahora','description':'Nueva',
+                 'thumbnails':{'high':{'url':'https://i.ytimg.com/vi/abc/hq720.jpg'}}}}""")).copiarDatos(p);
+
+        assertEquals("El título de ahora", p.getTitulo());
+        assertEquals("Nueva", p.getDescripcion());
+        assertEquals("https://i.ytimg.com/vi/abc/hq720.jpg", p.getMiniaturaUrl());
+
+        YouTubeClient.aDetalle("abc", json("{'id':'abc','snippet':{}}")).copiarDatos(p);
+
+        assertEquals("El título de ahora", p.getTitulo(), "sin título en la respuesta se queda el que había");
+        assertNull(p.getDescripcion(), "el canal borró la descripción");
+        assertEquals("https://i.ytimg.com/vi/abc/hq720.jpg", p.getMiniaturaUrl());
+    }
+
+    @Test
     @DisplayName("Al terminar el directo deja de haber espectadores")
     void directoTerminado() throws Exception {
         Publicacion p = new Publicacion();

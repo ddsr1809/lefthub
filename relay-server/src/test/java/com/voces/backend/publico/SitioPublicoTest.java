@@ -1,5 +1,6 @@
 package com.voces.backend.publico;
 
+import com.voces.backend.visitas.VisitasDelSitio;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -47,8 +48,9 @@ class SitioPublicoTest {
     }
 
     private static final AntPathMatcher PATRONES = new AntPathMatcher();
-    /** Los únicos controladores con rutas públicas. */
-    private static final Set<Class<?>> DEL_SITIO = Set.of(SitioController.class, PaginasDelSitio.class);
+    /** Los únicos controladores con rutas públicas. VisitasDelSitio solo suma visitas (hito 7). */
+    private static final Set<Class<?>> DEL_SITIO = Set.of(SitioController.class, PaginasDelSitio.class,
+            VisitasDelSitio.class);
     private static List<Ruta> rutas;
 
     @BeforeAll
@@ -217,6 +219,21 @@ class SitioPublicoTest {
             assertTrue(t == SitioService.class || t == PlantillasDelSitio.class || t == CacheDelSitio.class
                             || t == String.class || java.lang.reflect.Modifier.isStatic(campo.getModifiers()),
                     "PaginasDelSitio lee algo más: " + campo);
+        }
+    }
+
+    @Test
+    @DisplayName("VisitasDelSitio tiene una sola ruta, no devuelve nada y no lee más que el contador")
+    void visitasNoDevuelvenNada() {
+        List<Ruta> visitas = rutas.stream().filter(r -> r.controlador() == VisitasDelSitio.class).toList();
+        assertEquals(1, visitas.size(), "solo /api/publico/visita");
+        Ruta r = visitas.get(0);
+        assertEquals("/api/publico/visita", r.ruta());
+        ParameterizedType respuesta = (ParameterizedType) r.metodo().getGenericReturnType();
+        assertEquals(ResponseEntity.class, respuesta.getRawType());
+        assertEquals(Void.class, respuesta.getActualTypeArguments()[0], "una visita no devuelve datos");
+        for (var campo : VisitasDelSitio.class.getDeclaredFields()) {
+            assertEquals(com.voces.backend.visitas.ContadorDeVisitas.class, campo.getType(), campo.toString());
         }
     }
 

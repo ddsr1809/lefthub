@@ -106,6 +106,10 @@ RewriteRule "^/sitemap\.xml\$" "http://127.0.0.1:$PUERTO_API/api/publico/sitemap
 # Si el servidor no contesta, que se note como una pagina caida y no como
 # un error de configuracion.
 ProxyTimeout 20
+# Que el navegador vuelva siempre por HTTPS (hito 7). Un año, sin
+# subdominios: los de la app y el panel llevan su propio vhost. En el vhost
+# del puerto 80 no hace nada: el navegador solo lo hace caso por HTTPS.
+Header always set Strict-Transport-Security "max-age=31536000"
 CONF
 echo "    $CONF_SITIO -> servidor en 127.0.0.1:$PUERTO_API"
 

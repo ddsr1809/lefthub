@@ -100,7 +100,7 @@ public final class PublicoDtos {
             /** El equipo lo movió a otra plataforma: {@code url} ya apunta allí. */
             boolean movido,
             Instant publicadoEn,
-            /** Vistas en YouTube la última vez que se pidieron; null si no se sabe. */
+            /** Vistas en YouTube la última vez que se pidieron; null si no se sabe o tienen más de 30 días. */
             Long vistas,
             /** Cuánto dura, en segundos; null en un directo o si no se sabe. */
             Integer duracionSegundos,

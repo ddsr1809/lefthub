@@ -186,15 +186,17 @@ public final class Repositorios {
         /**
          * Los videos cuyas cifras toca pedir en la pasada de cada 20 minutos
          * (CifrasDeVideos): los de los últimos siete días cuyas cifras tienen
-         * más de 19 minutos, y los que nunca las han tenido, sean de cuando
-         * sean (una sola vez). Los más viejos ya no se piden solos: se
-         * actualizan desde el panel. Los retirados no: YouTube ya no los tiene.
+         * más de 19 minutos, los que nunca las han tenido, y los de cualquier
+         * fecha cuyas cifras y datos tienen más de 25 días (CifrasDeVideos.
+         * REFRESCAR): las reglas de la API de YouTube no dejan guardarlos más
+         * de 30. Los retirados no: YouTube ya no los tiene.
          */
         @Query(value = """
                 select * from publicaciones
                 where plataforma = 'youtube'
                   and estado <> 'removed'
                   and (cifras_en is null
+                       or cifras_en < now() - interval '25 days'
                        or (publicado_en > now() - interval '7 days'
                            and cifras_en < now() - interval '19 minutes'))
                 order by cifras_en asc nulls first, publicado_en desc nulls last

@@ -21,6 +21,7 @@ El panel es una página estática (`admin/index.html`, `app.js`, `versiones.js`)
 | Anuncios | Interruptor de AdMob, folios de regalo, estado de la compra |
 | Apps | Cuentas por versión, bajas (426), mantenimiento (503) y alcance de YouTube |
 | Usuarios | Filtros combinables, orden por columna, páginas de 25 a 200; ficha con chat, stickers, YouTube, anuncios y editor |
+| Sitio | Visitas a vocesdeizquierda.com, sin cookies: por día, páginas, de dónde llegan, equipos e idioma (7, 30, 90 días o un año). Ver [Sitio](sitio.md#visitas-hito-7) |
 | Chat | Bandeja de conversaciones, primero las que esperan respuesta |
 | Administradores | Nombrar administradores por correo |
 

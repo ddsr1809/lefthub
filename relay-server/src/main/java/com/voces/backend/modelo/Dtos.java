@@ -184,10 +184,10 @@ public final class Dtos {
             String productoraNombre,
             /**
              * Cuántas vistas tenía en YouTube la última vez que se pidieron.
-             * null si YouTube no las da o todavía no se han pedido. Las de
-             * los videos de la última semana tienen como mucho 20 minutos;
-             * las de los demás, lo que haya pasado desde que el equipo las
-             * actualizó en el panel (ver CifrasDeVideos).
+             * null si YouTube no las da, todavía no se han pedido o tienen
+             * más de 30 días (Publicacion.vistasVigentes). Las de los videos
+             * de la última semana tienen como mucho 20 minutos; las de los
+             * demás, como mucho 25 días (ver CifrasDeVideos).
              */
             Long vistas,
             /** Cuánto dura, en segundos. null en un directo o si no se sabe. */
@@ -207,7 +207,7 @@ public final class Dtos {
                     p.getPublicadoEn(), p.getCanalId(),
                     productora != null ? productora.getId() : null,
                     productora != null ? productora.getNombre() : null,
-                    p.getVistas(),
+                    p.vistasVigentes(Instant.now()),
                     p.getDuracionSegundos());
         }
     }

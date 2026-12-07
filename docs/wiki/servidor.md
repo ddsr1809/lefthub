@@ -52,7 +52,9 @@ Las apps mandan `X-App-Version` y `X-App-Plataforma` en cada petición; el servi
 | Títulos de canales | cada 10 min | Nombre real del canal desde YouTube (1 unidad por 50) |
 | Revisión de videos | cada 10 min | Completar duración y miniatura; reclasificar Shorts |
 | Repescar pendientes | cada 15 min | Reintentar suscripciones al hub que no se verificaron |
-| Cifras de videos | cada 30 min | Vistas y «me gusta»: 2 días cada 30 min, 1 mes cada 6 h, resto cada 3 días |
+| Cifras de videos | cada 20 min | Vistas, «me gusta», título y miniatura: los de 7 días cada 20 min, cualquier otro a los 25 días (reglas de YouTube: no más de 30). El que YouTube ya no tiene pierde sus cifras y se retira |
+| Guardar visitas del sitio | cada minuto | Suma en `visitas_del_sitio` lo que juntó en memoria `visitas/ContadorDeVisitas` |
+| Limpiar visitas del sitio | diario 04:45 (Hermosillo) | Borra los totales de hace más de 400 días |
 | Bases DB-IP | cada 12 h | País y compañía de internet de cada IP |
 | Purgar suscripciones YouTube | diario 03:30 | Borrar lo que lleve 30 días sin refrescarse |
 | Renovar WebSub | 04:00 cada 4 días (Hermosillo) | El arrendamiento del hub dura 10 días |
