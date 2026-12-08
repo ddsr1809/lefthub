@@ -109,7 +109,9 @@ Al tocar un video de YouTube (la miniatura, «Ver el video» o una fila), `repro
 
 - **Cerrar:** con «✕ Cerrar», con Esc, tocando fuera o con «Atrás» del navegador o del teléfono (la ventana deja una entrada en el historial para eso). Al cerrarla el video se detiene.
 - **Cortos:** van en vertical (la tarjeta lleva `data-corto`). En el teléfono la ventana ocupa toda la pantalla.
-- **Qué no se reproduce aquí:** un video que el equipo movió a otra plataforma se abre allá, como siempre. Ctrl/⌘ + clic, Mayús + clic o el botón del medio abren YouTube en otra pestaña. En navegadores sin `<dialog>`, todo abre YouTube como antes.
+- **«Abrir en YouTube ↗»:** cada tarjeta lleva este enlace debajo de «Ver el video». Abre el video en YouTube en otra pestaña (`target="_blank"`, `rel="noopener"`) y Voces se queda abierto donde estaba. También apunta «Ya lo viste». Para quien prefiere ver en YouTube (por la cuenta, los comentarios o la calidad).
+- **Todo lo que sale del sitio abre en otra pestaña:** «Ver en YouTube» y «Suscribirme en YouTube» de las fichas, los botones de otras redes y los videos que el equipo movió a otra plataforma. Su etiqueta para lectores de pantalla termina en «(se abre en otra pestaña)». `reproductor.js` no toca los enlaces con `target="_blank"`.
+- **Qué no se reproduce aquí:** un video que el equipo movió a otra plataforma se abre allá. Ctrl/⌘ + clic, Mayús + clic o el botón del medio abren YouTube en otra pestaña. En navegadores sin `<dialog>`, «Ver el video» abre YouTube como antes.
 - **Si un canal no deja ver sus videos fuera de YouTube**, el reproductor lo dice; debajo está «Abrir en YouTube».
 - **«Ya lo viste»** se apunta al tocar el video (`cuenta.js`, igual que antes) y la insignia de «Lo que sigues» baja en ese momento.
 - **Privacidad:** hasta que se toca un video no se carga nada de YouTube, aparte de las miniaturas. El reproductor va por `youtube-nocookie.com` (el modo de privacidad mejorada de YouTube); al reproducir, Google recibe la IP y puede guardar cookies. La política de privacidad lo explica en `#reproductor` (`#player` en inglés) y las condiciones dicen que al reproducir aplican también las de YouTube.

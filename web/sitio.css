@@ -583,6 +583,17 @@ a { color: var(--enlace); text-underline-offset: 0.18em; }
 .tarjeta h3 { font-size: 1.125rem; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
 .movido { color: var(--acento); font-size: 1rem; }
 .tarjeta-boton { padding: 0.5rem 1.15rem 1.15rem; }
+/* Debajo de «Ver el video»: verlo en YouTube, en otra pestaña. */
+.abrir-fuera {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  margin-top: 0.4rem;
+  color: var(--enlace);
+  font-size: 1rem;
+  font-weight: 700;
+}
 
 /* El botón grande dice qué hace y a dónde va, como BotonGrande en la app. */
 .boton-grande {

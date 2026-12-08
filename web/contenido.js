@@ -38,6 +38,9 @@
       verEnVivo: 'Ver en vivo',
       seAbreEn: 'Se abre en ',
       seVeAqui: 'Se reproduce aquí',
+      abrirEnYouTube: 'Abrir en YouTube',
+      enYouTubeAparte: 'Ver «{titulo}» en YouTube, en otra pestaña',
+      otraPestana: ' (se abre en otra pestaña)',
       enVivo: 'EN VIVO',
       movido: 'Este video cambió de lugar. El botón te lleva al sitio nuevo.',
       sinNovedades: 'Sin novedades por ahora',
@@ -129,6 +132,9 @@
       verEnVivo: 'Watch live',
       seAbreEn: 'Opens in ',
       seVeAqui: 'Plays right here',
+      abrirEnYouTube: 'Open on YouTube',
+      enYouTubeAparte: 'Watch «{titulo}» on YouTube, in a new tab',
+      otraPestana: ' (opens in a new tab)',
       enVivo: 'LIVE',
       movido: 'This video moved. The button takes you to its new place.',
       sinNovedades: 'Nothing new yet',
@@ -286,16 +292,24 @@
   }
 
   /**
-   * Un botón grande que lleva fuera del sitio, con lo que hace y a dónde va:
-   * «Ver el video · Se abre en YouTube», como BotonGrande en la app.
+   * Un botón grande, con lo que hace y a dónde va: «Ver el video · Se
+   * reproduce aquí», como BotonGrande en la app.
+   *
+   * opciones.fuera: lleva a otro sitio (YouTube, otra red). Se abre en otra
+   * pestaña para que Voces de Izquierda siga abierto, y el lector de pantalla
+   * lo dice.
    */
   function botonGrande(href, titulo, subtitulo, opciones) {
     opciones = opciones || {};
     if (!href) return null;
+    var etiqueta = opciones.etiqueta || null;
+    if (opciones.fuera) etiqueta = (etiqueta || titulo + (subtitulo ? '. ' + subtitulo : '')) + t.otraPestana;
     return h('a', {
       class: 'boton-grande' + (opciones.secundario ? ' secundario' : ''),
       href: href,
-      'aria-label': opciones.etiqueta || null
+      target: opciones.fuera ? '_blank' : null,
+      rel: opciones.fuera ? 'noopener' : null,
+      'aria-label': etiqueta
     },
       h('span', { class: 'boton-titulo', texto: titulo }),
       subtitulo ? h('span', { class: 'boton-sub', texto: subtitulo }) : null);
@@ -558,7 +572,7 @@
     return h('article', { class: 'tarjeta' + (video.enVivo ? ' al-aire' : ''), 'data-video': video.videoId || null, 'data-corto': video.tipo === 'short' ? '' : null },
       // La miniatura también abre el video, pero para el teclado y el lector
       // de pantalla basta con el botón.
-      miniatura ? h(url ? 'a' : 'div', { class: 'miniatura', href: url, tabindex: url ? '-1' : null, 'aria-hidden': 'true' },
+      miniatura ? h(url ? 'a' : 'div', { class: 'miniatura', href: url, target: url && !aqui ? '_blank' : null, rel: url && !aqui ? 'noopener' : null, tabindex: url ? '-1' : null, 'aria-hidden': 'true' },
         h('img', { src: miniatura, alt: '', loading: 'lazy', decoding: 'async', width: '480', height: '270', referrerpolicy: 'no-referrer' }),
         video.enVivo ? h('span', { class: 'insignia-vivo', texto: t.enVivo }) : null) : null,
       h('div', { class: 'tarjeta-texto' },
@@ -570,8 +584,19 @@
         video.movido ? h('p', { class: 'movido', texto: t.movido }) : null),
       h('div', { class: 'tarjeta-boton' },
         botonGrande(url, textoDelBoton(video), aqui ? t.seVeAqui : t.seAbreEn + donde, {
-          etiqueta: aqui ? con(t.verAqui, { titulo: video.titulo || '' }) : con(t.abrirVideo, { titulo: video.titulo || '', donde: donde })
-        })));
+          etiqueta: aqui ? con(t.verAqui, { titulo: video.titulo || '' }) : con(t.abrirVideo, { titulo: video.titulo || '', donde: donde }),
+          // Un video movido a otra plataforma no se reproduce aquí: va aparte.
+          fuera: !aqui
+        }),
+        // La otra opción: verlo en YouTube, en otra pestaña, sin cerrar Voces.
+        aqui ? h('a', {
+          class: 'abrir-fuera',
+          href: url,
+          target: '_blank',
+          rel: 'noopener',
+          'aria-label': con(t.enYouTubeAparte, { titulo: video.titulo || '' }),
+          texto: t.abrirEnYouTube + ' ↗'
+        }) : null));
   }
 
   function tarjetas(lista, conPuesto) {
@@ -602,7 +627,7 @@
     ].filter(Boolean).join(' · ');
     var miniatura = F.urlSegura(video.miniaturaUrl);
 
-    return h('li', null, h(url ? 'a' : 'div', { class: 'fila-video', href: url, 'data-video': video.videoId || null, 'data-corto': video.tipo === 'short' ? '' : null },
+    return h('li', null, h(url ? 'a' : 'div', { class: 'fila-video', href: url, target: url && !F.idDeYouTube(url) ? '_blank' : null, rel: url && !F.idDeYouTube(url) ? 'noopener' : null, 'data-video': video.videoId || null, 'data-corto': video.tipo === 'short' ? '' : null },
       miniatura ? h('img', { src: miniatura, alt: '', loading: 'lazy', decoding: 'async', width: '160', height: '90', referrerpolicy: 'no-referrer' }) : null,
       h('span', { class: 'fila-texto' },
         h('span', { class: 'fila-titulo', texto: video.titulo || '' }),
@@ -1007,7 +1032,7 @@
       var plataforma = F.nombreDePlataforma(canal.plataforma, idioma);
       return h('div', { class: 'canal' },
         botonGrande(F.urlDeCanal(canal), F.accionDe(canal.plataforma, idioma) + (nombre ? ' · ' + nombre : ''),
-          t.seAbreEn + plataforma, { secundario: true }));
+          t.seAbreEn + plataforma, { secundario: true, fuera: true }));
     }
     return h('div', { class: 'canal' },
       // En la ficha del propio canal, su nombre ya es el título.
@@ -1015,9 +1040,9 @@
         : h('p', { class: 'canal-nombre' }, h('strong', { texto: nombre || 'YouTube' }), dueno ? ' · ' + dueno : ''),
       h('div', { class: 'canal-botones' },
         botonGrande(F.urlDeCanal(canal), t.verEnYouTube, t.verEnYouTubeSub,
-          { etiqueta: t.verEnYouTube + (nombre ? ': ' + nombre : '') }),
+          { etiqueta: t.verEnYouTube + (nombre ? ': ' + nombre : ''), fuera: true }),
         botonGrande(F.urlSuscribirse(canal), t.suscribirme, t.suscribirmeSub,
-          { secundario: true, etiqueta: t.suscribirme + (nombre ? ': ' + nombre : '') })),
+          { secundario: true, etiqueta: t.suscribirme + (nombre ? ': ' + nombre : ''), fuera: true })),
       conFicha === true && canal.id && F.esDeYouTube(canal)
         ? h('a', { class: 'enlace-ficha', href: F.urlDeFicha('canal', canal.id, idioma), texto: t.ultimosDelCanal })
         : null);
@@ -1221,7 +1246,7 @@
   function filaPanel(video, linea, enVivoAhora) {
     var url = F.urlDeVideo(video);
     var miniatura = F.urlSegura(video.miniaturaUrl);
-    return h('li', null, h(url ? 'a' : 'div', { class: 'fila-video', href: url, 'data-video': video.videoId || null, 'data-corto': video.tipo === 'short' ? '' : null },
+    return h('li', null, h(url ? 'a' : 'div', { class: 'fila-video', href: url, target: url && !F.idDeYouTube(url) ? '_blank' : null, rel: url && !F.idDeYouTube(url) ? 'noopener' : null, 'data-video': video.videoId || null, 'data-corto': video.tipo === 'short' ? '' : null },
       miniatura ? h('img', { src: miniatura, alt: '', loading: 'lazy', decoding: 'async', width: '160', height: '90', referrerpolicy: 'no-referrer' }) : null,
       h('span', { class: 'fila-texto' },
         enVivoAhora ? h('span', null, h('span', { class: 'insignia-vivo', texto: t.enVivo })) : null,

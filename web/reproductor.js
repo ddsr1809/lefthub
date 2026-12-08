@@ -10,8 +10,9 @@
 // Lo que no cambia:
 //   - Un video que no es de YouTube (uno que el equipo movió a otra
 //     plataforma) se abre como siempre, en su sitio.
-//   - Ctrl/⌘ + clic, Mayús + clic o el botón del medio abren YouTube en otra
-//     pestaña, como cualquier enlace.
+//   - «Abrir en YouTube ↗» de cada tarjeta (target="_blank"), Ctrl/⌘ + clic,
+//     Mayús + clic o el botón del medio abren YouTube en otra pestaña: la de
+//     Voces de Izquierda sigue abierta.
 //   - Debajo del video está «Abrir en YouTube», por si un canal no deja ver
 //     sus videos fuera de YouTube.
 //   - cuenta.js marca «Ya lo viste» al tocarlo, igual que antes.
@@ -152,7 +153,8 @@
   document.addEventListener('click', function (e) {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
-    if (!a) return;
+    // Lo que se pidió abrir aparte (otra pestaña) no se reproduce aquí.
+    if (!a || a.target === '_blank') return;
     var caja = a.hasAttribute('data-video') ? a : a.closest('[data-video]');
     if (!caja) return;
     var id = F.idDeYouTube(a.href);
