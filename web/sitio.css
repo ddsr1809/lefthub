@@ -871,3 +871,68 @@ a { color: var(--enlace); text-underline-offset: 0.18em; }
   .menu, .ajustes, .cuenta-enlace, .seguir, .saltar, .aviso-pruebas { display: none; }
   .cuerpo { display: block; }
 }
+
+/* --- El reproductor: los videos de YouTube dentro del sitio (reproductor.js).
+   Una ventana encima de la página: el video tan grande como quepa, el
+   título y «Cerrar» arriba, y «Abrir en YouTube» abajo. -------------------- */
+.con-reproductor { overflow: hidden; }
+.reproductor {
+  /* 16:9 que quepa a lo ancho y a lo alto, con la cabeza y el pie. */
+  width: min(70rem, 96vw, calc((92vh - 10rem) * 16 / 9));
+  max-width: none;
+  max-height: 96vh;
+  padding: 0;
+  border: 1px solid var(--borde);
+  border-radius: 1rem;
+  background: var(--superficie);
+  color: var(--texto);
+  box-shadow: 0 1.5rem 4rem var(--sombra);
+  overflow: auto;
+}
+/* Los cortos son verticales. */
+.reproductor.vertical { width: min(28rem, 96vw, calc((92vh - 10rem) * 9 / 16)); }
+.reproductor::backdrop { background: rgba(0, 0, 0, 0.82); }
+.reproductor-cabeza {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+}
+.reproductor-cabeza h2 {
+  margin: 0.35rem 0 0;
+  font-size: 1.25rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.reproductor-cerrar { flex-shrink: 0; }
+.reproductor-marco { position: relative; aspect-ratio: 16 / 9; background: #000; }
+.reproductor.vertical .reproductor-marco { aspect-ratio: 9 / 16; }
+.reproductor-marco iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.reproductor-pie {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  align-items: center;
+  margin: 0;
+  padding: 0.9rem 1.25rem 1.1rem;
+  color: var(--suave);
+  font-size: 1rem;
+}
+.reproductor-pie a { color: var(--enlace); font-weight: 700; }
+/* En el teléfono, la ventana ocupa toda la pantalla. */
+@media (max-width: 40rem) {
+  .reproductor, .reproductor.vertical {
+    width: 100vw;
+    max-height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .reproductor { height: 100dvh; inset: 0; }
+  /* Solo abierta: un <dialog> cerrado tiene que seguir oculto. */
+  .reproductor[open] { display: flex; flex-direction: column; }
+  .reproductor[open] .reproductor-marco { flex-shrink: 0; }
+  .reproductor.vertical .reproductor-marco { width: min(100vw, calc((100dvh - 10rem) * 9 / 16)); margin: 0 auto; }
+}
+@media print { .reproductor { display: none; } }

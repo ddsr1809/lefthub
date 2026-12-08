@@ -153,6 +153,30 @@
     return null;
   }
 
+  var ID_DE_YOUTUBE = /^[A-Za-z0-9_-]{11}$/;
+
+  /**
+   * El id de un video de YouTube en su enlace, para reproducirlo en el sitio
+   * (reproductor.js): youtube.com/watch?v=…, youtu.be/…, /shorts/…, /live/…
+   * o /embed/…. Cualquier otro enlace (un video movido a otra plataforma, un
+   * canal), null: ese se abre como siempre.
+   */
+  function idDeYouTube(url) {
+    if (typeof url !== 'string' || typeof URL === 'undefined') return null;
+    var u;
+    try { u = new URL(url.trim()); } catch (e) { return null; }
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+    var host = u.hostname.toLowerCase().replace(/^(www|m)\./, '');
+    var partes = u.pathname.split('/');
+    var id = null;
+    if (host === 'youtu.be') id = partes[1];
+    else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+      if (partes[1] === 'watch') id = u.searchParams.get('v');
+      else if (partes[1] === 'shorts' || partes[1] === 'live' || partes[1] === 'embed') id = partes[2];
+    }
+    return id && ID_DE_YOUTUBE.test(id) ? id : null;
+  }
+
   function nombreDePlataforma(plataforma, idioma) {
     return PLATAFORMAS[plataforma] || (es(idioma) ? 'su página' : 'their page');
   }
@@ -513,7 +537,7 @@
     etiquetaLlevaCanal: etiquetaLlevaCanal, etiquetaLlevaVideo: etiquetaLlevaVideo,
     etiquetasCon: etiquetasCon, filtrar: filtrar, BUSCAR_EN: BUSCAR_EN,
     sigueA: sigueA, deQuienSigo: deQuienSigo, cuantosSigue: cuantosSigue, volverSeguro: volverSeguro,
-    loQueSigo: loQueSigo, cuantosSinVer: cuantosSinVer, DIAS_SIN_VER: DIAS_SIN_VER
+    loQueSigo: loQueSigo, idDeYouTube: idDeYouTube, cuantosSinVer: cuantosSinVer, DIAS_SIN_VER: DIAS_SIN_VER
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = publico;
   else raiz.Formatos = publico;

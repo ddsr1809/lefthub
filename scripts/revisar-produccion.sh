@@ -79,7 +79,7 @@ fi
 
 # -----------------------------------------------------------------------------
 paso "2. Páginas que no pueden faltar"
-for ruta in /la-app/ /privacidad/ /condiciones/ /contacto/ /novedades/ /en-vivo/ /lo-mas-visto/ /directorio/ /en/ /mi-cuenta/ /robots.txt /app-ads.txt /visita.js; do
+for ruta in /la-app/ /privacidad/ /condiciones/ /contacto/ /novedades/ /en-vivo/ /lo-mas-visto/ /directorio/ /en/ /mi-cuenta/ /robots.txt /app-ads.txt /visita.js /reproductor.js; do
   codigo="$(pedir "$SITIO$ruta")"
   if [[ "$codigo" == 200 ]]; then bien "$ruta"; else mal "$ruta contestó $codigo"; fi
 done
@@ -91,6 +91,14 @@ paso "3. Reglas de la API de YouTube"
 pedir "$SITIO/" >/dev/null
 if grep -q 'youtube.com/t/terms' "$TMP/cuerpo"; then bien "el pie enlaza los Términos de YouTube"; else mal "el pie no enlaza https://www.youtube.com/t/terms"; fi
 if grep -q 'vienen de' "$TMP/cuerpo"; then bien "el pie dice que los videos y las vistas vienen de YouTube"; else mal "falta la atribución a YouTube en el pie"; fi
+# El reproductor de YouTube (reproductor.js) necesita saber desde dónde se
+# reproduce: con no-referrer o same-origin sale el «Error 153».
+politica="$(cabecera referrer-policy)"
+case "$politica" in
+  ""|strict-origin-when-cross-origin|strict-origin|origin|origin-when-cross-origin)
+    bien "Referrer-Policy deja reproducir los videos (${politica:-la del navegador})" ;;
+  *) mal "Referrer-Policy: $politica impide reproducir los videos en el sitio (Error 153 de YouTube); debe ser strict-origin-when-cross-origin" ;;
+esac
 pedir "$SITIO/privacidad/" >/dev/null
 if grep -q 'Servicios de API de YouTube' "$TMP/cuerpo" && grep -q 'policies/privacy' "$TMP/cuerpo"; then
   bien "la política de privacidad nombra la API de YouTube y enlaza la de Google"

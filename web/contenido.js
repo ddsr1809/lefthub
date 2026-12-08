@@ -37,6 +37,7 @@
       verCorto: 'Ver el video corto',
       verEnVivo: 'Ver en vivo',
       seAbreEn: 'Se abre en ',
+      seVeAqui: 'Se reproduce aquí',
       enVivo: 'EN VIVO',
       movido: 'Este video cambió de lugar. El botón te lleva al sitio nuevo.',
       sinNovedades: 'Sin novedades por ahora',
@@ -91,6 +92,7 @@
       suscribirmeSub: 'YouTube te pregunta si quieres suscribirte',
       ultimosDelCanal: 'Ver los últimos videos de este canal',
       abrirVideo: 'Ver el video «{titulo}» en {donde}',
+      verAqui: 'Ver el video «{titulo}» aquí mismo',
       canalDePrefijo: 'Canal de ',
       dePrefijo: 'De ',
       conPrefijo: 'Con ',
@@ -126,6 +128,7 @@
       verCorto: 'Watch the short',
       verEnVivo: 'Watch live',
       seAbreEn: 'Opens in ',
+      seVeAqui: 'Plays right here',
       enVivo: 'LIVE',
       movido: 'This video moved. The button takes you to its new place.',
       sinNovedades: 'Nothing new yet',
@@ -179,6 +182,7 @@
       suscribirmeSub: 'YouTube asks if you want to subscribe',
       ultimosDelCanal: "See this channel's latest videos",
       abrirVideo: 'Watch «{titulo}» on {donde}',
+      verAqui: 'Watch «{titulo}» right here',
       canalDePrefijo: 'A channel by ',
       dePrefijo: 'From ',
       conPrefijo: 'With ',
@@ -546,8 +550,12 @@
       quien && cuando ? ' · ' : '',
       cuando);
 
-    // data-video: cuenta.js marca «Ya lo viste» y apunta el video al abrirlo.
-    return h('article', { class: 'tarjeta' + (video.enVivo ? ' al-aire' : ''), 'data-video': video.videoId || null },
+    // Los de YouTube se reproducen dentro del sitio (reproductor.js).
+    var aqui = !!F.idDeYouTube(url);
+
+    // data-video: cuenta.js marca «Ya lo viste» y apunta el video al abrirlo;
+    // data-corto: reproductor.js lo enseña en vertical.
+    return h('article', { class: 'tarjeta' + (video.enVivo ? ' al-aire' : ''), 'data-video': video.videoId || null, 'data-corto': video.tipo === 'short' ? '' : null },
       // La miniatura también abre el video, pero para el teclado y el lector
       // de pantalla basta con el botón.
       miniatura ? h(url ? 'a' : 'div', { class: 'miniatura', href: url, tabindex: url ? '-1' : null, 'aria-hidden': 'true' },
@@ -561,8 +569,8 @@
         h('h3', { texto: video.titulo || '' }),
         video.movido ? h('p', { class: 'movido', texto: t.movido }) : null),
       h('div', { class: 'tarjeta-boton' },
-        botonGrande(url, textoDelBoton(video), t.seAbreEn + donde, {
-          etiqueta: con(t.abrirVideo, { titulo: video.titulo || '', donde: donde })
+        botonGrande(url, textoDelBoton(video), aqui ? t.seVeAqui : t.seAbreEn + donde, {
+          etiqueta: aqui ? con(t.verAqui, { titulo: video.titulo || '' }) : con(t.abrirVideo, { titulo: video.titulo || '', donde: donde })
         })));
   }
 
@@ -594,7 +602,7 @@
     ].filter(Boolean).join(' · ');
     var miniatura = F.urlSegura(video.miniaturaUrl);
 
-    return h('li', null, h(url ? 'a' : 'div', { class: 'fila-video', href: url, 'data-video': video.videoId || null },
+    return h('li', null, h(url ? 'a' : 'div', { class: 'fila-video', href: url, 'data-video': video.videoId || null, 'data-corto': video.tipo === 'short' ? '' : null },
       miniatura ? h('img', { src: miniatura, alt: '', loading: 'lazy', decoding: 'async', width: '160', height: '90', referrerpolicy: 'no-referrer' }) : null,
       h('span', { class: 'fila-texto' },
         h('span', { class: 'fila-titulo', texto: video.titulo || '' }),
@@ -1213,7 +1221,7 @@
   function filaPanel(video, linea, enVivoAhora) {
     var url = F.urlDeVideo(video);
     var miniatura = F.urlSegura(video.miniaturaUrl);
-    return h('li', null, h(url ? 'a' : 'div', { class: 'fila-video', href: url, 'data-video': video.videoId || null },
+    return h('li', null, h(url ? 'a' : 'div', { class: 'fila-video', href: url, 'data-video': video.videoId || null, 'data-corto': video.tipo === 'short' ? '' : null },
       miniatura ? h('img', { src: miniatura, alt: '', loading: 'lazy', decoding: 'async', width: '160', height: '90', referrerpolicy: 'no-referrer' }) : null,
       h('span', { class: 'fila-texto' },
         enVivoAhora ? h('span', null, h('span', { class: 'insignia-vivo', texto: t.enVivo })) : null,

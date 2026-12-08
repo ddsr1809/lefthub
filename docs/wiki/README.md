@@ -41,7 +41,7 @@ Voces Izquierda (proyecto LeftHub) es un directorio curado de creadores de conte
 ## Principios que no se negocian
 
 - **Curaduría a mano.** Solo el equipo (o editores autorizados) da de alta creadores; no hay buscador abierto. Esto cumple la guía 3.2.2 de App Store.
-- **Redirigir, no reproducir.** Cada video se abre en YouTube con un enlace profundo: genera tráfico real para Google y evita problemas de derechos.
+- **Redirigir, no alojar.** En la app, cada video se abre en YouTube con un enlace profundo: genera tráfico real para Google y evita problemas de derechos. En el sitio se reproduce dentro de la página con el reproductor oficial de YouTube (las vistas cuentan en YouTube); nada se descarga ni se aloja.
 - **Cuota mínima.** Se detecta lo publicado por WebSub (0 unidades) y se gasta ~1 unidad por video. `search.list` (100 unidades) está prohibido.
 - **Marca.** El nombre no puede contener «Tube» ni imitar el logo de YouTube.
 - **Compatibilidad hacia atrás.** Las migraciones son solo aditivas y las apps viejas siguen funcionando con servidores nuevos.

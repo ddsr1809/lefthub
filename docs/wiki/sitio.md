@@ -2,7 +2,7 @@
 
 # Sitio vocesdeizquierda.com
 
-El sitio muestra en la web lo que tiene la app: Novedades, En vivo, Lo más visto y el Directorio. Para leerlo no hace falta cuenta, y no reproduce videos: cada video abre YouTube. Quien quiera puede entrar con su cuenta de Google (la misma de la app) para seguir a creadores desde el sitio (hito 6, ver [Cuentas en el sitio](#cuentas-en-el-sitio-hito-6)). Lee la API pública del servidor (`/api/publico/**`, ver [Seguridad](seguridad.md#api-pública-del-sitio)). Son archivos estáticos en `web/`, en HTML y JS sin framework, igual que el panel.
+El sitio muestra en la web lo que tiene la app: Novedades, En vivo, Lo más visto y el Directorio. Para leerlo no hace falta cuenta. Los videos de YouTube se reproducen dentro del sitio, con el reproductor oficial de YouTube (ver [Reproductor](#reproductor-los-videos-dentro-del-sitio)); los que el equipo movió a otra plataforma se abren allá. Quien quiera puede entrar con su cuenta de Google (la misma de la app) para seguir a creadores desde el sitio (hito 6, ver [Cuentas en el sitio](#cuentas-en-el-sitio-hito-6)). Lee la API pública del servidor (`/api/publico/**`, ver [Seguridad](seguridad.md#api-pública-del-sitio)). Son archivos estáticos en `web/`, en HTML y JS sin framework, igual que el panel.
 
 Se construye por hitos según el plan del dashboard. Hito 2 (esqueleto): menú, páginas, ajustes de lectura, idiomas y las cifras del Inicio. Hito 3 (contenido): las cuatro secciones con datos y las fichas de creador, medio y canal. Hito 4 (dashboard): las tarjetas del Inicio, los filtros por tipo de cuenta y por tema, y la búsqueda. Hito 5 (compartir y Google): direcciones propias para creadores y medios, vista previa al compartir, mapa del sitio y Search Console. Hito 6 (cuentas): entrar con Google, seguir desde las fichas, «Ya lo viste» y la página «Mi cuenta». Hito 7 (producción): [visitas sin cookies](#visitas-hito-7), [reglas de la API de YouTube](#reglas-de-la-api-de-youtube-hito-7) y [el paso a producción](#producción-hito-7).
 
@@ -35,6 +35,7 @@ Se construye por hitos según el plan del dashboard. Hito 2 (esqueleto): menú, 
 | `contenido.js` | Llena las secciones, las fichas y las tarjetas del Inicio. Cada página dice cuál es con `data-seccion` en su `<main>` y deja un `data-contenido` vacío; el Inicio deja uno por tarjeta (`data-panel`) |
 | `formatos.js` | Las frases de la app en español e inglés: vistas («1.2 mil vistas»), duración («Dura 13 min»), «hace 2 horas», grupos por tipo de cuenta, los canales del directorio y los enlaces de YouTube. También las reglas de los filtros y la búsqueda (`filtrar`, `coincide`). Sin pantalla ni red: `make sitio-test` (o `node web/formatos.test.js`) |
 | `cuenta.js` | La cuenta (hito 6): «Mi cuenta», el botón «Seguir» en el lugar que deja `contenido.js` en cada ficha (`data-seguir`), «Ya lo viste» en los videos (`data-video`) y apuntar un video al abrirlo. Con la sesión abierta, «Lo que sigues» en la barra y la tarjeta «Lo nuevo de quien sigues» del Inicio (ver [Lo que sigues](#lo-que-sigues-en-la-barra-y-el-inicio)). Habla con `/api/web` con la cookie de la sesión y el token de App Check. Arriba lleva la configuración: el client_id de Google y la app web de Firebase con su llave de reCAPTCHA |
+| `reproductor.js` | Reproduce los videos de YouTube dentro del sitio, en una ventana encima de la página. Va en las páginas del dashboard, después de `cuenta.js`. Ver [Reproductor](#reproductor-los-videos-dentro-del-sitio) |
 | `visita.js` | Cuenta la visita a la página (hito 7). Va en todas, también en las que no son del dashboard. Ver [Visitas](#visitas-hito-7) |
 | `idioma.js` | Manda las páginas en español a su versión en inglés si el navegador no está en español (`data-en` en cada página) |
 | `estilos.css` | Presentación de la app y documentos legales |
@@ -102,6 +103,18 @@ reCAPTCHA Enterprise da 10 000 evaluaciones al mes sin costo. App Check pide una
 
 **Al desplegar el hito 6.** Primero el servidor (trae `/api/web` y los cambios del panel), después el sitio; el pipeline ya los lleva en ese orden. Antes, agrega `APP_CHECK_WEB_APP` al `.env` de cada ambiente si ya tienes el paso 2; sin ella, la cuenta del sitio funciona y el App Check del sitio sale «Sin configurar en el servidor».
 
+## Reproductor: los videos dentro del sitio
+
+Al tocar un video de YouTube (la miniatura, «Ver el video» o una fila), `reproductor.js` lo reproduce en una ventana encima de la página, con el reproductor oficial de YouTube. La persona no sale del sitio ni pierde dónde iba.
+
+- **Cerrar:** con «✕ Cerrar», con Esc, tocando fuera o con «Atrás» del navegador o del teléfono (la ventana deja una entrada en el historial para eso). Al cerrarla el video se detiene.
+- **Cortos:** van en vertical (la tarjeta lleva `data-corto`). En el teléfono la ventana ocupa toda la pantalla.
+- **Qué no se reproduce aquí:** un video que el equipo movió a otra plataforma se abre allá, como siempre. Ctrl/⌘ + clic, Mayús + clic o el botón del medio abren YouTube en otra pestaña. En navegadores sin `<dialog>`, todo abre YouTube como antes.
+- **Si un canal no deja ver sus videos fuera de YouTube**, el reproductor lo dice; debajo está «Abrir en YouTube».
+- **«Ya lo viste»** se apunta al tocar el video (`cuenta.js`, igual que antes) y la insignia de «Lo que sigues» baja en ese momento.
+- **Privacidad:** hasta que se toca un video no se carga nada de YouTube, aparte de las miniaturas. El reproductor va por `youtube-nocookie.com` (el modo de privacidad mejorada de YouTube); al reproducir, Google recibe la IP y puede guardar cookies. La política de privacidad lo explica en `#reproductor` (`#player` en inglés) y las condiciones dicen que al reproducir aplican también las de YouTube.
+- Las vistas desde el sitio cuentan en YouTube como vistas del video, igual que las de cualquier reproductor incrustado.
+
 ## Visitas (hito 7)
 
 El sitio cuenta sus visitas con el propio servidor, sin cookies ni herramientas de otras empresas (nada de Google Analytics). Se ven en el panel, sección **Sitio**.
@@ -141,7 +154,8 @@ El sitio y la app muestran datos de la Data API de YouTube sin la autorización 
 | III.A.2: política de privacidad que diga que se usan los Servicios de API de YouTube, enlace la de Google y explique cookies y datos | Privacidad (es y en), «YouTube y Google» y «Este sitio web» |
 | III.E.4: no guardar más de 30 días, sin volver a pedirlos, lo que se obtuvo sin autorización (las estadísticas incluidas) | `CifrasDeVideos` vuelve a pedir **cada video** a los 25 días: vistas, «me gusta», título, descripción y miniatura. El que YouTube ya no tiene pierde sus cifras y se marca retirado. Si eso no pudo correr, la app y el sitio no enseñan vistas de más de 30 días (`Publicacion.vistasVigentes`). Los nombres de canal se vuelven a pedir cada 7 días (`TitulosDeCanales`) |
 | III.E.4.e y f: datos al día | Los videos de la última semana, cada 20 minutos; «En vivo», cada 2 |
-| III.F.2: dejar claro que el contenido viene de YouTube | El pie: «Los videos, sus miniaturas y sus vistas vienen de YouTube», con enlace. Cada video y canal abre YouTube con «Ver en YouTube» |
+| III.F.2: dejar claro que el contenido viene de YouTube | El pie: «Los videos, sus miniaturas y sus vistas vienen de YouTube», con enlace. Los videos se ven en el reproductor de YouTube, con su marca, y debajo va «Abrir en YouTube». Cada canal abre YouTube con «Ver en YouTube» |
+| Reproductor incrustado ([funciones mínimas](https://developers.google.com/youtube/terms/required-minimum-functionality)) | El reproductor oficial sin tapar ni cambiar (nada encima del video), mucho más grande que el mínimo de 200 × 200, y solo empieza al tocar un video. La página manda su dirección a YouTube (`referrerpolicy` y la `Referrer-Policy` de Apache, `strict-origin-when-cross-origin`): sin ella, YouTube contesta con el «Error 153». `revisar-produccion.sh` lo comprueba |
 | III.E.4.h: no inventar métricas a partir de las de YouTube | Lo más visto ordena por las vistas de YouTube tal cual. Los totales del Inicio cuentan el directorio propio, no cifras de YouTube |
 
 **Al desplegarlo por primera vez,** los videos viejos tienen cifras de hace meses: la pasada de cada 20 minutos los pide primero (500 por pasada, 10 unidades). Con 5000 videos, en unas tres horas quedan al día, por unas 100 unidades de cuota. Mientras tanto la app y el sitio no enseñan las vistas viejas.
