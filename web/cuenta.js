@@ -429,14 +429,18 @@
     var id = caja && caja.getAttribute('data-video');
     if (!id || vistos[id]) return;
     vistos[id] = true;
-    // Primero se anota aquí: si la página se va a YouTube antes de que llegue,
-    // se manda en la próxima página (mandarPendientes).
+    // Primero se anota aquí: si la página se va (a YouTube, con Ctrl + clic o
+    // un video que no se reproduce en el sitio) antes de que llegue, se manda
+    // en la próxima página (mandarPendientes).
     guardarPendientes(pendientes().concat([id]));
     // El token que ya se tiene: la página se va y no da tiempo de pedir otro.
     enviar('PUT', 'vistos/' + encodeURIComponent(id), null, ultimoToken, true).then(function (r) {
       if (r.ok) guardarPendientes(pendientes().filter(function (x) { return x !== id; }));
     }, function () {});
     decorar(caja.parentNode || document);
+    // Ahora el video se ve dentro del sitio: la insignia de «Lo que sigues»
+    // baja sin esperar a la siguiente página.
+    pintarBarra();
   }
 
   // --- «Seguir» en las fichas -----------------------------------------------
