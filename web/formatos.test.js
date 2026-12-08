@@ -340,4 +340,25 @@ prueba('la insignia de sin ver: vacía sin nada, hasta 99 y después 99+', () =>
   assert.strictEqual(F.cuantosSinVer(140), '99+');
 });
 
+// --- Videos dentro del sitio (reproductor.js) ----------------------------------
+prueba('el id de YouTube sale de todas sus formas de enlace', () => {
+  assert.strictEqual(F.idDeYouTube('https://www.youtube.com/watch?v=dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+  assert.strictEqual(F.idDeYouTube('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42s'), 'dQw4w9WgXcQ');
+  assert.strictEqual(F.idDeYouTube('https://m.youtube.com/watch?feature=share&v=dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+  assert.strictEqual(F.idDeYouTube('https://youtu.be/dQw4w9WgXcQ?si=abc'), 'dQw4w9WgXcQ');
+  assert.strictEqual(F.idDeYouTube('https://www.youtube.com/shorts/dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+  assert.strictEqual(F.idDeYouTube('https://www.youtube.com/live/dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+  assert.strictEqual(F.idDeYouTube('http://youtube.com/embed/dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+});
+
+prueba('lo que no es un video de YouTube se abre como siempre', () => {
+  assert.strictEqual(F.idDeYouTube('https://www.youtube.com/@canal'), null, 'un canal');
+  assert.strictEqual(F.idDeYouTube('https://www.youtube.com/watch?v=corto'), null, 'un id que no tiene su forma');
+  assert.strictEqual(F.idDeYouTube('https://www.tiktok.com/@alguien/video/123'), null, 'un video movido a otra plataforma');
+  assert.strictEqual(F.idDeYouTube('https://notyoutube.com/watch?v=dQw4w9WgXcQ'), null);
+  assert.strictEqual(F.idDeYouTube('javascript:alert(1)'), null);
+  assert.strictEqual(F.idDeYouTube('/creador/ana-lopez'), null);
+  assert.strictEqual(F.idDeYouTube(null), null);
+});
+
 console.log('formatos.js: ' + pasaron + ' pruebas pasaron.');
